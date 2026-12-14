@@ -322,8 +322,10 @@ const LP = (() => {
     const its = items.map((it, idx) => ({ ...it, idx, l: Math.ceil(it.l), w: Math.ceil(it.w), h: Math.ceil(it.h), rem: Math.max(0, Math.floor(it.qty || 0)) }))
       .filter(it => it.l > 0 && it.w > 0 && it.h > 0);
     const orientsOf = it => {
+      // ori: 'fix' = never turned, 'up' = this side up (may turn on the floor), else any of 6 ways
+      if (it.ori === 'fix') return [[it.l, it.w, it.h]];
       const o = [[it.l, it.w, it.h], [it.w, it.l, it.h]];
-      if (!it.upright) o.push([it.l, it.h, it.w], [it.h, it.l, it.w], [it.w, it.h, it.l], [it.h, it.w, it.l]);
+      if (!(it.upright || it.ori === 'up')) o.push([it.l, it.h, it.w], [it.h, it.l, it.w], [it.w, it.h, it.l], [it.h, it.w, it.l]);
       const s = new Set(); return o.filter(d => { const k = d.join(); if (s.has(k)) return false; s.add(k); return true; });
     };
     for (const it of its) {
@@ -333,7 +335,8 @@ const LP = (() => {
       if (!it.fits) it.unfit = it.rem;
     }
     const order = [...its].filter(it => it.fits);
-    if (opt.order !== 'input') order.sort((A, B) => B.l * B.w * B.h - A.l * A.w * A.h);
+    // loading priority: lower number goes in first (to the back); inside a priority, largest first unless list order
+    order.sort((A, B) => (+A.pri || 0) - (+B.pri || 0) || (!!B.bottom - !!A.bottom) || (opt.order !== 'input' ? B.l * B.w * B.h - A.l * A.w * A.h : A.idx - B.idx));
     const minDim = () => { let m = Infinity; for (const it of order) if (it.rem > 0) m = Math.min(m, it.l, it.w, it.h); return m; };
     const conts = [];
     const maxC = opt.maxContainers || 60;
@@ -349,9 +352,14 @@ const LP = (() => {
           const kgLeft = C.maxKg > 0 ? C.maxKg - kg : Infinity;
           if (it.kg > 0 && kgLeft < it.kg) continue;
           if (C.maxVol > 0 && C.maxVol - vol < it.vv) continue;
+          if (it.bottom && s.z > 0) continue;
+          if (s.under && s.under.has(it.idx)) continue;
           let bestO = null;
           for (const d of it.or) {
-            const nx = Math.floor(s.L / d[0]), ny = Math.floor(s.W / d[1]), nz = Math.floor(s.H / d[2]);
+            const nx = Math.floor(s.L / d[0]), ny = Math.floor(s.W / d[1]);
+            let nz = Math.floor(s.H / d[2]);
+            if (it.stack > 0) nz = Math.min(nz, it.stack - (s.stk && s.stk.i === it.idx ? s.stk.n : 0));
+            if (it.bottom) nz = Math.min(nz, 1);
             if (!nx || !ny || !nz) continue;
             const face = (ny * d[1] * nz * d[2]) / (s.W * s.H);
             const sc = face - d[0] / L * 0.01;
@@ -376,13 +384,18 @@ const LP = (() => {
         it.rem -= cnt; kg += cnt * (it.kg || 0); vol += cnt * it.vv;
         blocks.push({ idx: it.idx, name: it.name, n: cnt, nx: bxn, ny: byn, nz: bzn, d, x: s.x, y: s.y, z: s.z });
         const md = minDim();
-        const top = { x: s.x, y: s.y, z: s.z + BZ, L: BX, W: BY, H: s.H - BZ };
-        if (s.W - BY >= md) {
-          spaces.push(top, { x: s.x, y: s.y + BY, z: s.z, L: s.L, W: s.W - BY, H: s.H }, { x: s.x + BX, y: s.y, z: s.z, L: s.L - BX, W: BY, H: s.H });
-        } else {
-          spaces.push(top, { x: s.x, y: s.y + BY, z: s.z, L: BX, W: s.W - BY, H: s.H }, { x: s.x + BX, y: s.y, z: s.z, L: s.L - BX, W: s.W, H: s.H });
-        }
+        // a stack-limited carton only takes more of itself up to its limit; nothing else goes on it
+        const prevN = s.stk && s.stk.i === it.idx ? s.stk.n : 0;
+        const top = it.stack > 0
+          ? { x: s.x, y: s.y, z: s.z + BZ, L: BX, W: BY, H: prevN + bzn < it.stack ? s.H - BZ : 0, stk: { i: it.idx, n: prevN + bzn }, only: it.idx }
+          : { x: s.x, y: s.y, z: s.z + BZ, L: BX, W: BY, H: s.H - BZ };
+        const fresh = s.W - BY >= md
+          ? [top, { x: s.x, y: s.y + BY, z: s.z, L: s.L, W: s.W - BY, H: s.H }, { x: s.x + BX, y: s.y, z: s.z, L: s.L - BX, W: BY, H: s.H }]
+          : [top, { x: s.x, y: s.y + BY, z: s.z, L: BX, W: s.W - BY, H: s.H }, { x: s.x + BX, y: s.y, z: s.z, L: s.L - BX, W: s.W, H: s.H }];
+        if (s.under) for (const p of fresh) if (!p.under) { p.under = s.under; if (p !== top) p.only = s.only; }
+        spaces.push(...fresh);
         spaces = spaces.filter(p => p.L >= md && p.W >= md && p.H >= md);
+        for (const p of spaces) if (p.only != null && !p.under) { p.under = new Set(order.filter(o => o.idx !== p.only).map(o => o.idx)); }
         if (!order.some(it => it.rem > 0)) break;
       }
       if (!boxes.length) break;
@@ -418,9 +431,9 @@ const DEF = {
   single: { l: 590, w: 470, h: 470, kg: 12, pcs: 24, up: true, qty: 0, qtyU: 'ctn',
     pal: { on: false, l: 1200, w: 1000, ph: 150, kg: 20, maxH: 1800, maxKg: 1000, stack: false } },
   mix: { order: 'big', keep: true, rows: [
-    { name: 'Style A (S~M)', l: 600, w: 400, h: 300, kg: 11.5, qty: 420, up: true },
-    { name: 'Style B (L~XL)', l: 580, w: 380, h: 350, kg: 12.8, qty: 360, up: true },
-    { name: 'Style C', l: 500, w: 350, h: 250, kg: 7.2, qty: 510, up: true }] },
+    { name: 'Style A (S~M)', l: 600, w: 400, h: 300, kg: 11.5, qty: 420, up: true, ori: 'up' },
+    { name: 'Style B (L~XL)', l: 580, w: 380, h: 350, kg: 12.8, qty: 360, up: true, ori: 'up' },
+    { name: 'Style C', l: 500, w: 350, h: 250, kg: 7.2, qty: 510, up: true, ori: 'up' }] },
   inner: { pl: 330, pw: 250, ph: 30, pkg: 0.35, cl: 600, cw: 400, ch: 300, t: 5, maxKg: 20, tare: 0.9, up: false },
   pal: { pl: 1200, pw: 800, ph: 144, maxH: 2200, kg: 25, maxPkg: 0, maxCkg: 15, mixed: true, mixLv: 2, split: true, small: true, keep: true, portSep: true, defKg: 8, order: 'input', sel: '40HC', ci: 0,
     cap: { '20GP': 11, '40GP': 23, '40HC': 23, '45HC': 25 },
@@ -443,6 +456,7 @@ if (S.pal.split == null) S.pal.split = true;
 if (S.pal.small == null) S.pal.small = true;
 if (S.pal.keep == null) S.pal.keep = true;
 if (S.mix.keep == null) S.mix.keep = true;
+for (const r of S.mix.rows) if (!r.ori) r.ori = r.up === false ? 'all' : 'up';
 if (S.pal.portSep == null) S.pal.portSep = true;
 if (S.pal.mixLv == null) S.pal.mixLv = S.pal.mixed === false ? 0 : 2;
 if (S.pal.rows.some(r => /^(MINI CESTA SOLAPA|BOWLING M\. \/ NEGRO|BILLETERA S\.)/.test(r.name || '')) && S.pal.rows.length === 5) { S.pal.rows = JSON.parse(JSON.stringify(DEF.pal.rows)); delete S.pal.cols; }
@@ -485,21 +499,24 @@ function renderInputs() {
   const m = S.mix;
   $('#in-mix').innerHTML = `
     <h3>${L('카톤 목록', 'Carton list')}</h3>
-    <div class="scroll"><table class="mix"><thead><tr><th></th><th>${L('품명', 'Item')}</th><th>${L('길이', 'L')}</th><th>${L('폭', 'W')}</th><th>${L('높이', 'H')}</th><th>kg</th><th>ctn</th><th>${L('↑고정', '↑up')}</th><th></th></tr></thead><tbody>
+    <div class="scroll"><table class="mix"><thead><tr><th></th><th>${L('품명', 'Item')}</th><th>${L('길이', 'L')}</th><th>${L('폭', 'W')}</th><th>${L('높이', 'H')}</th><th>kg</th><th>ctn</th><th>${L('방향', 'Turn')}</th><th>${L('최대 단', 'Max stack')}</th><th>${L('바닥만', 'Floor only')}</th><th>${L('순서', 'Order')}</th><th></th></tr></thead><tbody>
     ${m.rows.map((r, i) => `<tr><td><span class="dot" style="background:${PAL[i % PAL.length]}"></span></td>
       <td><input data-k="mix.rows.${i}.name" data-u="str" value="${esc(r.name)}" style="min-width:90px"></td>
       ${['l', 'w', 'h'].map(k => `<td><input type="number" inputmode="decimal" min="0" step="any" data-k="mix.rows.${i}.${k}" data-u="len" value="${toU(r[k])}" style="min-width:58px"></td>`).join('')}
       <td><input type="number" inputmode="decimal" min="0" step="any" data-k="mix.rows.${i}.kg" data-u="num" value="${esc(r.kg)}" style="min-width:52px"></td>
       <td><input type="number" inputmode="numeric" min="0" step="1" data-k="mix.rows.${i}.qty" data-u="num" value="${esc(r.qty)}" style="min-width:56px"></td>
-      <td><input type="checkbox" data-k="mix.rows.${i}.up" data-u="bool" ${r.up ? 'checked' : ''} aria-label="This side up"></td>
+      <td><select data-k="mix.rows.${i}.ori" data-u="str" style="min-width:92px">${[['all', L('자유 (6방향)', 'Any (6 ways)')], ['up', L('↑위로만', '↑ This side up')], ['fix', L('고정 (안 돌림)', 'Fixed (no turn)')]].map(([v, t]) => `<option value="${v}" ${(r.ori || 'up') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+      <td><input type="number" inputmode="numeric" min="0" step="1" data-k="mix.rows.${i}.stack" data-u="num" value="${esc(r.stack || '')}" placeholder="–" style="min-width:48px"></td>
+      <td><input type="checkbox" data-k="mix.rows.${i}.bottom" data-u="bool" ${r.bottom ? 'checked' : ''} aria-label="Floor only"></td>
+      <td><input type="number" inputmode="numeric" min="0" step="1" data-k="mix.rows.${i}.pri" data-u="num" value="${esc(r.pri || '')}" placeholder="–" style="min-width:44px"></td>
       <td><button class="x" data-del="${i}" aria-label="Delete">×</button></td></tr>`).join('')}
     </tbody></table></div>
-    <p class="hint">${L(`길이·폭·높이는 ${U()}, ↑고정은 This side up 입니다.`, `L, W, H in ${U()}. ↑up means this side up.`)}</p>
+    <p class="hint">${L(`길이·폭·높이는 ${U()} 입니다. 방향: ↑위로만 = This side up(바닥에서만 돌림), 고정 = 입력한 길이가 컨테이너 길이 방향. 최대 단 = 이 카톤을 몇 단까지 쌓는지(그 위에 다른 카톤 안 올림). 바닥만 = 바닥 1단에만. 순서 = 작은 숫자부터 안쪽에 싣습니다 (같은 숫자 = 같은 그룹).`, `L, W, H in ${U()}. Turn: ↑ = this side up (turns on the floor only), Fixed = the length you entered runs along the container. Max stack = how many of this carton may be stacked (nothing else goes on top). Floor only = bottom layer only. Order = lower numbers are loaded first, at the back (same number = same group).`)}</p>
     <div class="btns"><button class="btn" id="addRow">${L('+ 행 추가', '+ Add row')}</button><button class="btn" id="pasteT">${L('엑셀에서 붙여넣기', 'Paste from Excel')}</button><button class="btn" id="clearRows">${L('모두 지우기', 'Clear all')}</button></div>
     <div id="pasteBox" hidden style="margin-top:10px">
-      <textarea id="pasteTxt" rows="5" placeholder="${L('품명, 길이, 폭, 높이, kg, 수량 순서로 엑셀에서 복사한 행을 붙여넣으세요', 'Paste rows copied from Excel: item, L, W, H, kg, qty')}"></textarea>
+      <textarea id="pasteTxt" rows="5" placeholder="${L('로딩 플랜 엑셀을 제목 줄까지 붙여넣거나, 품명, 길이, 폭, 높이, kg, 수량, 순서 열로 붙여넣으세요', 'Paste your loading plan with its header row, or rows of item, L, W, H, kg, qty, order')}"></textarea>
       <div class="btns"><button class="btn pri" id="pasteGo">${L('목록에 추가', 'Add to list')}</button><button class="btn" id="pasteRep">${L('목록 바꾸기', 'Replace list')}</button></div>
-      <p class="hint">${L(`열 순서: 품명, 길이, 폭, 높이, 중량(kg), 수량(ctn). 길이 단위는 위에서 고른 ${U()} 입니다.`, `Column order: item, length, width, height, weight (kg), quantity (ctn). Lengths in ${U()}, as chosen above.`)}</p>
+      <p class="hint">${L(`제목 줄(STYLE NAME, COLOR, CTN Q'TY, L, W, H …)이 있으면 열 이름으로 읽고 (L·W·H는 cm) 엑셀 다운로드 때 원래 열을 그대로 씁니다. 제목 줄이 없으면 품명, 길이, 폭, 높이, 중량(kg), 수량(ctn), 순서 이고 길이 단위는 ${U()} 입니다.`, `With a header row (STYLE NAME, COLOR, CTN Q'TY, L, W, H …) columns are read by name (L, W, H in cm) and kept for the Excel download. Without one: item, L, W, H, kg, qty (ctn), order, in ${U()}.`)}</p>
     </div>
     <h3>${L('적재 순서', 'Load order')}</h3>
     <select data-k="mix.order" data-u="str"><option value="big" ${m.order === 'big' ? 'selected' : ''}>${L('큰 카톤 먼저 (공간 효율 우선)', 'Largest cartons first (best fill)')}</option><option value="input" ${m.order === 'input' ? 'selected' : ''}>${L('목록 순서대로 (안쪽부터)', 'In list order (from the back)')}</option></select>
@@ -791,7 +808,7 @@ function runSingle() {
 }
 
 function runMix() {
-  const rows = S.mix.rows.map((r, i) => ({ name: r.name || `${L('품목', 'Item')} ${i + 1}`, l: +r.l, w: +r.w, h: +r.h, kg: +r.kg || 0, qty: +r.qty || 0, upright: !!r.up }));
+  const rows = S.mix.rows.map((r, i) => ({ name: [r.name || `${L('품목', 'Item')} ${i + 1}`, r.color].filter(Boolean).join(' / '), l: +r.l, w: +r.w, h: +r.h, kg: +r.kg || 0, qty: +r.qty || (+r.pq > 0 && +r.pcs > 0 ? Math.ceil(r.pq / r.pcs) : 0), ori: r.ori || (r.up === false ? 'all' : 'up'), stack: Math.max(0, Math.floor(+r.stack || 0)), bottom: !!r.bottom, pri: +r.pri || 0 }));
   const totQ = rows.reduce((s, r) => s + r.qty, 0), totV = rows.reduce((s, r) => s + r.qty * cbm(r.l, r.w, r.h), 0), totKg = rows.reduce((s, r) => s + r.qty * r.kg, 0);
   const G = S.gap, gl = +G.lw || 0, gh = +G.h || 0;
   const prow = rows.map(r => ({ ...r, l: addG(r.l, gl), w: addG(r.w, gl), h: addG(r.h, gh), v: r.l * r.w * r.h }));
@@ -853,7 +870,8 @@ function runMix() {
   $('#detail').innerHTML = `<div class="sec"><h3>${L('품목별 배분', 'Split by item')}</h3><div class="scroll"><table class="t">${head}${body}</table></div>
     <h3 style="margin-top:18px">${N > 1 ? L(S.mci + 1 + '호 ', '#' + (S.mci + 1) + ' ') : ''}${L('적재 순서 (안쪽부터)', 'load order (from the back)')}</h3>
     <div class="scroll"><table class="t stack"><thead><tr><th>#</th><th>${L('품명', 'Item')}</th><th>${L('배치 (길이 방향 열 × 폭 × 단)', 'Block (rows × across × high)')}</th><th class="n">ctn</th><th class="n">${L('시작 위치', 'Starts at')}</th><th>${L('방향', 'Orientation')}</th></tr></thead><tbody>${seq || `<tr><td colspan="6">${L('실을 카톤이 없습니다.', 'No cartons to load.')}</td></tr>`}</tbody></table></div>
-    <div class="btns"><button class="btn" id="copy">${L('결과 복사 (엑셀 붙여넣기용)', 'Copy results (for Excel)')}</button><span class="hint" id="copied"></span></div></div>`;
+    <div class="btns"><button class="btn pri" id="xlsx">${L('엑셀 다운로드 (로딩 플랜)', 'Download Excel (loading plan)')}</button><button class="btn" id="copy">${L('결과 복사 (엑셀 붙여넣기용)', 'Copy results (for Excel)')}</button><span class="hint" id="copied"></span></div></div>`;
+  xlsxSheets = () => mixExport(x, rows);
   copyText = () => [[L('품명', 'Item'), L('주문 ctn', 'Order ctn'), ...x.r.conts.map((_, i) => `${x.c.name} ${L(i + 1 + '호', '#' + (i + 1))}`), L('미적재', 'Not loaded')].join('\t'), ...rows.map((r, i) => { const it = x.r.items.find(t => t.idx === i); return [r.name, r.qty, ...per.map(m => m[i] || 0), it ? it.rem : r.qty].join('\t'); })].join('\n');
 }
 
@@ -1273,6 +1291,49 @@ function parseHeaderPaste(txt) {
 }
 const contCode = c => ({ '20GP': '20DC', '40GP': '40DC' })[c.id] || c.id;
 const cellV = v => { const t = String(v ?? '').trim(); return /^-?\d+(\.\d+)?$/.test(t.replace(/,/g, '')) && !/^0\d/.test(t) ? +t.replace(/,/g, '') : t; };
+function mixExport(x, rows) {
+  const M = S.mix, generic = !(M.cols && M.cols.length);
+  const cols = generic ? ['PO/INV', 'STYLE NAME', 'ERP STYLE', 'BUYER STYLE', 'COLOR', "Q'TY", "CTN Q'TY", 'CBM', 'PCS/CTN', 'L (cm)', 'W (cm)', 'H (cm)', 'KG/CTN', 'CONT'] : [...M.cols];
+  const H = cols.map(normH);
+  const iq = findCol(H, /^QTY$/, /^PCS$/), ic = findCol(H, /^CTNQ?TY$/, /^CTNS?$/, /^CARTONS?$/), iv = findCol(H, /^CBM$/);
+  let ik = findCol(H, /^CONT/); if (ik < 0) { cols.push('CONT'); ik = cols.length - 1; }
+  const ip = findCol(H, /^PL$/);
+  const W = cols.length, aoa = [cols], merges = [], totals = [];
+  const pcsLeft = M.rows.map((r, i) => +r.pq > 0 ? +r.pq : (!generic && r.raw && iq >= 0 ? num(r.raw[iq]) : 0) || (+r.pcs > 0 ? rows[i].qty * r.pcs : 0));
+  const ctnLeft = rows.map(r => r.qty);
+  const code = contCode(x.c);
+  const line = (i, n, label) => {
+    const r = M.rows[i], it = rows[i];
+    let row;
+    if (generic) row = [r.grp || '', r.name || it.name, r.erp || '', r.bst || '', r.color || '', '', '', '', r.pcs || '', it.l / 10, it.w / 10, it.h / 10, it.kg || '', ''];
+    else row = Array.from({ length: W }, (_, k) => cellV((r.raw || [])[k]));
+    ctnLeft[i] -= n;
+    const pcs = ctnLeft[i] <= 0 ? pcsLeft[i] : +r.pcs > 0 ? n * r.pcs : 0;
+    pcsLeft[i] -= pcs;
+    if (iq >= 0) row[iq] = pcs || ''; if (ic >= 0) row[ic] = n; if (iv >= 0) row[iv] = Math.round(n * it.l * it.w * it.h / 1e6) / 1e3;
+    if (ip >= 0) row[ip] = '';
+    row[ik] = label || '';
+    return row;
+  };
+  const sum = { q: 0, c: 0, v: 0 };
+  const add = row => { if (iq >= 0) sum.q += +row[iq] || 0; if (ic >= 0) sum.c += +row[ic] || 0; if (iv >= 0) sum.v += +row[iv] || 0; aoa.push(row); };
+  const order = [];
+  x.r.conts.forEach((c, k) => {
+    const m = new Map(); for (const b of c.boxes) m.set(b.g, (m.get(b.g) || 0) + 1);
+    const r0 = aoa.length, lab = `${code} - CONT ${String(k + 1).padStart(2, '0')}`;
+    [...m].sort((a, b) => a[0] - b[0]).forEach(([i, n], j) => add(line(i, n, j ? '' : lab)));
+    if (aoa.length - 1 > r0) merges.push({ s: { r: r0, c: ik }, e: { r: aoa.length - 1, c: ik } });
+    c.blocks.forEach((bk, j) => order.push([lab, j + 1, rows[bk.idx].name, `${bk.nx} × ${bk.ny} × ${bk.nz}`, bk.n, Math.round(bk.x / 10) / 100, bk.d[2] === Math.ceil(rows[bk.idx].h + (+S.gap.h || 0)) || bk.d[2] === Math.ceil(rows[bk.idx].h) ? L('정방향', 'Upright') : L('눕힘', 'On side')]));
+  });
+  rows.forEach((r, i) => { const it = x.r.items.find(t => t.idx === i), left = it ? it.rem : r.qty; if (left > 0) add(line(i, left, L('미적재', 'NOT LOADED'))); });
+  const t = Array(W).fill('');
+  t[0] = 'TOTAL'; if (iq >= 0) t[iq] = sum.q; if (ic >= 0) t[ic] = sum.c; if (iv >= 0) t[iv] = Math.round(sum.v * 1000) / 1000;
+  const first = Math.min(...[iq, ic, iv].filter(k => k > 0));
+  if (isFinite(first) && first > 1) merges.push({ s: { r: aoa.length, c: 0 }, e: { r: aoa.length, c: first - 1 } });
+  totals.push(aoa.length); aoa.push(t);
+  return [{ name: 'LOADING PLAN', aoa, merges, totals, bold: [ik], cbm: iv },
+    { name: 'LOAD ORDER', aoa: [['CONT', '#', L('품명', 'Item'), L('열 × 폭 × 단', 'rows × across × high'), 'ctn', L('시작 위치 m', 'Starts at m'), L('방향', 'Orientation')], ...order], bold: [0] }];
+}
 function palExport(list, items) {
   const P = S.pal;
   const generic = !(P.cols && P.cols.length);
@@ -1432,13 +1493,19 @@ document.addEventListener('click', e => {
   if (t.dataset.mci) { S.mci = +t.dataset.mci; run(); return; }
   if (t.dataset.v) { View.view(t.dataset.v); return; }
   if (t.dataset.del) { S.mix.rows.splice(+t.dataset.del, 1); renderInputs(); run(); return; }
-  if (t.id === 'addRow') { const p = S.mix.rows[S.mix.rows.length - 1]; S.mix.rows.push({ name: '', l: p ? p.l : 600, w: p ? p.w : 400, h: p ? p.h : 300, kg: p ? p.kg : 10, qty: 0, up: true }); renderInputs(); run(); return; }
-  if (t.id === 'clearRows') { S.mix.rows = [{ name: '', l: 600, w: 400, h: 300, kg: 10, qty: 0, up: true }]; renderInputs(); run(); return; }
+  if (t.id === 'addRow') { const p = S.mix.rows[S.mix.rows.length - 1]; S.mix.rows.push({ name: '', l: p ? p.l : 600, w: p ? p.w : 400, h: p ? p.h : 300, kg: p ? p.kg : 10, qty: 0, up: true, ori: p ? p.ori || 'up' : 'up' }); renderInputs(); run(); return; }
+  if (t.id === 'clearRows') { delete S.mix.cols; S.mix.rows = [{ name: '', l: 600, w: 400, h: 300, kg: 10, qty: 0, up: true, ori: 'up' }]; renderInputs(); run(); return; }
   if (t.id === 'pasteT') { $('#pasteBox').hidden = !$('#pasteBox').hidden; return; }
   if (t.id === 'pasteGo' || t.id === 'pasteRep') {
     const f = UF[S.unit], num = s => parseFloat(String(s || '').replace(/,/g, '')) || 0;
-    const add = $('#pasteTxt').value.split(/\r?\n/).map(l => l.split(/\t|;/)).filter(c => c.length >= 4 && num(c[1]) > 0)
-      .map(c => ({ name: c[0].trim(), l: num(c[1]) * f, w: num(c[2]) * f, h: num(c[3]) * f, kg: num(c[4]), qty: Math.round(num(c[5])), up: true }));
+    const hp = parseHeaderPaste($('#pasteTxt').value);
+    let add;
+    if (hp) { S.mix.cols = hp.cols; add = hp.rows.map(r => ({ ...r, kg: r.kg || 0, up: true, ori: 'up' })); }
+    else {
+      if (t.id === 'pasteRep') delete S.mix.cols;
+      add = $('#pasteTxt').value.split(/\r?\n/).map(l => l.split(/\t|;/)).filter(c => c.length >= 4 && num(c[1]) > 0)
+        .map(c => ({ name: c[0].trim(), l: num(c[1]) * f, w: num(c[2]) * f, h: num(c[3]) * f, kg: num(c[4]), qty: Math.round(num(c[5])), up: true, ori: 'up', pri: Math.round(num(c[6])) || 0 }));
+    }
     if (!add.length) { $('#pasteTxt').placeholder = L('읽을 수 있는 행이 없습니다. 품명, 길이, 폭, 높이, kg, 수량 순서인지 확인해 주세요.', 'No readable rows. Check the order: item, L, W, H, kg, qty.'); $('#pasteTxt').value = ''; return; }
     S.mix.rows = t.id === 'pasteRep' ? add : S.mix.rows.concat(add); renderInputs(); run(); return;
   }
