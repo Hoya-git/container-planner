@@ -422,7 +422,7 @@ const DEF = {
     { name: 'Style B (L~XL)', l: 580, w: 380, h: 350, kg: 12.8, qty: 360, up: true },
     { name: 'Style C', l: 500, w: 350, h: 250, kg: 7.2, qty: 510, up: true }] },
   inner: { pl: 330, pw: 250, ph: 30, pkg: 0.35, cl: 600, cw: 400, ch: 300, t: 5, maxKg: 20, tare: 0.9, up: false },
-  pal: { pl: 1200, pw: 800, ph: 144, maxH: 2200, kg: 25, maxPkg: 0, maxCkg: 15, mixed: true, split: true, small: true, keep: true, portSep: true, defKg: 8, order: 'input', sel: '40HC', ci: 0,
+  pal: { pl: 1200, pw: 800, ph: 144, maxH: 2200, kg: 25, maxPkg: 0, maxCkg: 15, mixed: true, mixLv: 2, split: true, small: true, keep: true, portSep: true, defKg: 8, order: 'input', sel: '40HC', ci: 0,
     cap: { '20GP': 11, '40GP': 23, '40HC': 23, '45HC': 25 },
     rows: [
       { name: 'SAMPLE A / RED', l: 600, w: 400, h: 330, kg: 6, qty: 32, pcs: 16, grp: 'INV-001' },
@@ -444,6 +444,7 @@ if (S.pal.small == null) S.pal.small = true;
 if (S.pal.keep == null) S.pal.keep = true;
 if (S.mix.keep == null) S.mix.keep = true;
 if (S.pal.portSep == null) S.pal.portSep = true;
+if (S.pal.mixLv == null) S.pal.mixLv = S.pal.mixed === false ? 0 : 2;
 if (S.pal.rows.some(r => /^(MINI CESTA SOLAPA|BOWLING M\. \/ NEGRO|BILLETERA S\.)/.test(r.name || '')) && S.pal.rows.length === 5) { S.pal.rows = JSON.parse(JSON.stringify(DEF.pal.rows)); delete S.pal.cols; }
 if (S.pal.defKg == null) S.pal.defKg = 8;
 const save = () => { try { localStorage.setItem('lp-planner-v1', JSON.stringify(S)); } catch (e) {} };
@@ -525,7 +526,10 @@ function renderInputs() {
     <div class="row" style="margin-top:8px"><label>${L('최대 높이(팔렛 포함)', 'Max height incl. pallet')}<select id="palH"><option value="2200" ${P.maxH == 2200 ? 'selected' : ''}>2.20 m (${L('해상', 'sea')})</option><option value="1800" ${P.maxH == 1800 ? 'selected' : ''}>1.80 m (${L('항공·트럭', 'air · truck')})</option><option value="" ${P.maxH != 2200 && P.maxH != 1800 ? 'selected' : ''}>${L('직접 입력', 'Custom')}</option></select></label>${fld('pal.maxH', L('높이 값', 'Height'))}${fld('pal.kg', L('빈 팔렛 kg', 'Pallet kg'), 'num')}</div>
     <div class="row2" style="margin-top:8px">${fld('pal.maxCkg', L('카톤 최대 kg', 'Max kg per carton'), 'num')}${fld('pal.maxPkg', L('팔렛 최대 kg (0 = 제한 없음)', 'Max kg per pallet (0 = none)'), 'num')}</div>
     <div class="row2" style="margin-top:8px">${fld('pal.defKg', L('kg 비었을 때 카톤 kg', 'Carton kg when blank'), 'num')}</div>
-    ${chk('pal.mixed', L('꼭 필요할 때만 남는 카톤을 한 팔렛에 섞기 (같은 스타일 먼저, MIXED 스티커)', 'Mix leftovers on one pallet only when needed (same style first, MIXED sticker)'))}
+    <label style="margin-top:8px">${L('남는 카톤 섞기 (MIXED 팔렛)', 'Leftover cartons (MIXED pallets)')}<select data-k="pal.mixLv" data-u="num">
+      <option value="2" ${P.mixLv == 2 ? 'selected' : ''}>${L('팔렛 수 최소: 같은 스타일 먼저, 팔렛이 줄 때만 다른 스타일', 'Fewest pallets: same style first, other styles only if it saves a pallet')}</option>
+      <option value="1" ${P.mixLv == 1 ? 'selected' : ''}>${L('같은 스타일끼리만 섞기 (색상만 다름)', 'Same style only (colors may share)')}</option>
+      <option value="0" ${P.mixLv == 0 ? 'selected' : ''}>${L('섞지 않기 (품번마다 따로)', 'No mixing (one SKU per pallet)')}</option></select></label>
     ${chk('pal.split', L('PO/INV별로 컨테이너 나누기', 'Separate containers per PO/INV'))}
     ${chk('pal.keep', L('같은 품번(SKU)은 한 컨테이너에 모으기', 'Keep each SKU in one container'))}
     ${chk('pal.portSep', L('PORT(JTSA, MM 등)별로 컨테이너 따로 (줄일 수 있을 때만 섞기)', 'Separate containers per PORT (JTSA, MM …), mix only to save a container'))}
@@ -534,18 +538,22 @@ function renderInputs() {
     <div class="row">${S.conts.map(c => `<label>${esc(c.name)}<input type="number" min="0" step="1" data-k="pal.cap.${c.id}" data-u="num" value="${esc(P.cap[c.id] ?? '')}"></label>`).join('')}</div>
     <p class="hint">${L('엑셀 템플릿 기준 20ft 11개, 40ft·40HC 23개입니다. 바닥에 기하학적으로 들어가는 최대 수는 오른쪽 카드에 함께 보여 줍니다.', 'Your template uses 11 for 20ft and 23 for 40ft and 40HC. The geometric floor maximum is shown on each card.')}</p>
     <h3>${L('카톤 목록', 'Carton list')}</h3>
-    <div class="scroll"><table class="mix"><thead><tr><th></th><th>${L('품명', 'Item')}</th><th>${L('길이', 'L')}</th><th>${L('폭', 'W')}</th><th>${L('높이', 'H')}</th><th>kg</th><th>ctn</th><th>pcs/ctn</th><th>PO/INV</th><th>PORT</th><th></th></tr></thead><tbody>
+    <div class="scroll"><table class="mix"><thead><tr><th></th><th>STYLE NAME</th><th>COLOR</th><th>ERP STYLE</th><th>BUYER STYLE#</th><th>${L('길이', 'L')}</th><th>${L('폭', 'W')}</th><th>${L('높이', 'H')}</th><th>kg</th><th>${L('주문 pcs', "Q'TY pcs")}</th><th>pcs/ctn</th><th>ctn</th><th>PO/INV</th><th>PORT</th><th></th></tr></thead><tbody>
     ${P.rows.map((r, i) => `<tr><td><span class="dot" style="background:${PAL[i % PAL.length]}"></span></td>
-      <td><input data-k="pal.rows.${i}.name" data-u="str" value="${esc(r.name)}" style="min-width:90px"></td>
+      <td><input data-k="pal.rows.${i}.name" data-u="str" value="${esc(r.name)}" style="min-width:110px"></td>
+      <td><input data-k="pal.rows.${i}.color" data-u="str" value="${esc(r.color ?? '')}" style="min-width:80px"></td>
+      <td><input data-k="pal.rows.${i}.erp" data-u="str" value="${esc(r.erp ?? '')}" style="min-width:90px"></td>
+      <td><input data-k="pal.rows.${i}.bst" data-u="str" value="${esc(r.bst ?? '')}" style="min-width:90px"></td>
       ${['l', 'w', 'h'].map(k => `<td><input type="number" inputmode="decimal" min="0" step="any" data-k="pal.rows.${i}.${k}" data-u="len" value="${toU(r[k])}" style="min-width:56px"></td>`).join('')}
-      <td><input type="number" inputmode="decimal" min="0" step="any" data-k="pal.rows.${i}.kg" data-u="num" value="${esc(r.kg)}" style="min-width:50px"></td>
-      <td><input type="number" inputmode="numeric" min="0" step="1" data-k="pal.rows.${i}.qty" data-u="num" value="${esc(r.qty)}" style="min-width:54px"></td>
-      <td><input type="number" inputmode="numeric" min="0" step="1" data-k="pal.rows.${i}.pcs" data-u="num" value="${esc(r.pcs ?? '')}" style="min-width:50px"></td>
+      <td><input type="number" inputmode="decimal" min="0" step="any" data-k="pal.rows.${i}.kg" data-u="num" value="${esc(r.kg)}" placeholder="${esc(P.defKg)}" style="min-width:50px"></td>
+      <td><input type="number" inputmode="numeric" min="0" step="1" data-k="pal.rows.${i}.pq" data-u="num" value="${esc(r.pq || '')}" style="min-width:64px"></td>
+      <td><input type="number" inputmode="numeric" min="0" step="1" data-k="pal.rows.${i}.pcs" data-u="num" value="${esc(r.pcs || '')}" style="min-width:50px"></td>
+      <td><input type="number" inputmode="numeric" min="0" step="1" data-k="pal.rows.${i}.qty" data-u="num" value="${esc(r.qty || '')}" placeholder="${+r.pq > 0 && +r.pcs > 0 ? Math.ceil(r.pq / r.pcs) : ''}" style="min-width:54px"></td>
       <td><input data-k="pal.rows.${i}.grp" data-u="str" value="${esc(r.grp ?? '')}" style="min-width:80px"></td>
       <td><input data-k="pal.rows.${i}.port" data-u="str" value="${esc(r.port ?? '')}" style="min-width:52px"></td>
       <td><button class="x" data-pdel="${i}" aria-label="Delete">×</button></td></tr>`).join('')}
     </tbody></table></div>
-    <p class="hint">${L(`길이·폭·높이는 ${U()} 입니다. 카톤은 팔렛 밖으로 튀어나오지 않게 세운 방향 그대로 쌓습니다.`, `L, W, H in ${U()}. Cartons stay upright and never overhang the pallet.`)}</p>
+    <p class="hint">${L(`길이·폭·높이는 ${U()} 입니다. ctn을 비워 두면 주문 pcs ÷ pcs/ctn (올림)으로 계산합니다. kg을 비워 두면 위의 기본 카톤 kg을 씁니다. 카톤은 팔렛 밖으로 튀어나오지 않게 세운 방향 그대로 쌓습니다.`, `L, W, H in ${U()}. If ctn is blank it is Q'TY pcs ÷ pcs/ctn, rounded up; a blank kg uses the default carton kg above. Cartons stay upright and never overhang the pallet.`)}</p>
     <div class="btns"><button class="btn" id="paddRow">${L('+ 행 추가', '+ Add row')}</button><button class="btn" id="ppasteT">${L('엑셀에서 붙여넣기', 'Paste from Excel')}</button><button class="btn" id="pclear">${L('모두 지우기', 'Clear all')}</button></div>
     <div id="ppasteBox" hidden style="margin-top:10px">
       <textarea id="ppasteTxt" rows="5" placeholder="${L('로딩 플랜 엑셀을 제목 줄까지 그대로 복사해 붙여넣으세요 (STYLE NAME, COLOR, PORT, CTN Q\'TY, L, W, H, INV# …)', 'Paste your loading plan sheet including the header row (STYLE NAME, COLOR, PORT, CTN Q\'TY, L, W, H, INV# …)')}"></textarea>
@@ -878,7 +886,7 @@ const styleOf = r => ((r.style || (r.name || '').split(' / ')[0]) || '').trim().
 function palItems() {
   const P = S.pal, Hav = (+P.maxH || 0) - (+P.ph || 0), pl = +P.pl, pw = +P.pw;
   return { Hav, items: P.rows.map((r, i) => {
-    const it = { i, name: r.name || `${L('품목', 'Item')} ${i + 1}`, style: styleOf(r), port: (r.port || '').trim(), grp: P.split ? (r.grp || '').trim() : '', l: +r.l, w: +r.w, h: +r.h, kg: +r.kg || +P.defKg || 0, qty: Math.max(0, Math.round(+r.qty || 0)), pcs: +r.pcs || 0 };
+    const it = { i, name: [r.name || `${L('품목', 'Item')} ${i + 1}`, r.color].filter(Boolean).join(' / '), style: styleOf(r), erp: r.erp || '', bst: r.bst || '', color: r.color || '', pq: +r.pq || 0, port: (r.port || '').trim(), grp: P.split ? (r.grp || '').trim() : '', l: +r.l, w: +r.w, h: +r.h, kg: +r.kg || +P.defKg || 0, qty: Math.max(0, Math.round(+r.qty || 0)) || (+r.pq > 0 && +r.pcs > 0 ? Math.ceil(r.pq / r.pcs) : 0), pcs: +r.pcs || 0 };
     const key = pl + 'x' + pw + ':' + Math.ceil(it.l) + 'x' + Math.ceil(it.w);
     if (!F2[key]) { const F = it.l > 0 && it.w > 0 ? LP.floor2D(pl, pw, Math.ceil(it.l), Math.ceil(it.w)) : null; const per = F ? F.cnt(F.RX[Math.floor(pl)]) : 0; F2[key] = { per, rects: F && per ? F.rects(F.RX[Math.floor(pl)]) : [] }; }
     it.per = F2[key].per; it.rects = F2[key].rects;
@@ -892,6 +900,34 @@ function palItems() {
 // parts: [{i, qty}] ; tier 0 = no mixing, 1 = same style only, 2 = any
 // A pallet is a stack of layers; a layer holds cartons with the same footprint.
 function palPlan(parts, tier, base) {
+  if (tier === 2 && S.pal.mixed) {
+    // mix styles only where it saves a pallet: pack each style on its own, then merge part-full pallets
+    const a = palPlanRaw(parts, 1, base), b = palPlanRaw(parts, 2, base);
+    const P = S.pal, Hmax = +P.ph + a.Hav, lim = +P.maxPkg > 0 ? +P.maxPkg : Infinity;
+    const full = [], part = [];
+    for (const p of a.pallets) (p.h > Hmax - 150 ? full : part).push(p);
+    part.sort((x, y) => y.h - x.h);
+    for (let k = part.length - 1; k > 0; k--) {
+      const s = part[k];
+      let best = -1;
+      for (let j = 0; j < k; j++) {
+        const d = part[j];
+        if (d.h + s.h - P.ph <= Hmax && d.kg + s.kg - (+P.kg || 0) <= lim && (best < 0 || d.h > part[best].h)) best = j;
+      }
+      if (best >= 0) {
+        const d = part[best], layers = [...d.layers, ...s.layers];
+        const m = new Map(); for (const ly of layers) for (const c of ly.cells) m.set(c.i, (m.get(c.i) || 0) + c.n);
+        part[best] = { layers, parts: [...m].map(([i, n]) => ({ i, n })), h: d.h + s.h - P.ph, kg: d.kg + s.kg - (+P.kg || 0), mixed: true };
+        part.splice(k, 1);
+        part.sort((x, y) => y.h - x.h); k = part.length;
+      }
+    }
+    const merged = [...full, ...part];
+    return merged.length <= b.pallets.length ? { ...a, pallets: merged } : b;
+  }
+  return palPlanRaw(parts, tier, base);
+}
+function palPlanRaw(parts, tier, base) {
   const P = S.pal, { items, Hav } = base || palItems();
   const q = {}; for (const p of parts) q[p.i] = (q[p.i] || 0) + p.qty;
   const lim = +P.maxPkg > 0 ? P.maxPkg - (+P.kg || 0) : Infinity;
@@ -958,14 +994,14 @@ function palPlan(parts, tier, base) {
 // Split one PO/INV group into containers of at most cap pallets.
 // smCap: pallets that fit the small (20ft) container, 0 if none.
 function packContainers(units, cap, base, smCap) {
-  const P = S.pal, maxT = P.mixed ? 2 : 0, items = base.items;
+  const P = S.pal, maxT = P.mixed ? Math.min(2, Math.max(0, +P.mixLv)) : 0, items = base.items;
   const memo = new Map();
   const keyOf = parts => parts.map(p => p.i + ':' + p.qty).sort().join(',');
   const plan = (parts, t) => { const k = t + '|' + keyOf(parts); if (!memo.has(k)) memo.set(k, palPlan(parts, t, base).pallets); return memo.get(k); };
   const tierFor = parts => {
-    if (smCap) for (let t = 0; t <= maxT; t++) if (plan(parts, t).length <= smCap) return t;
-    for (let t = 0; t <= maxT; t++) if (plan(parts, t).length <= cap) return t;
-    return -1;
+    let bt = 0;
+    for (let t = 1; t <= maxT; t++) if (plan(parts, t).length < plan(parts, bt).length) bt = t;
+    return plan(parts, bt).length <= cap ? bt : -1;
   };
   const cmemo = new Map();
   const size = u => u.qty / Math.max(1, items[u.i].cpp);
@@ -980,8 +1016,8 @@ function packContainers(units, cap, base, smCap) {
       const ps = plan(parts, t), n = ps.length;
       const ports = new Set(parts.map(p => items[p.i].port)).size;
       const base = (smCap && n <= smCap ? 0.6 : 1) + (P.portSep ? (ports - 1) * 0.3 : 0);
-      if (phase === 1) c = base - 0.1 * (parts.reduce((s, u) => s + size(u), 0) / cap) ** 2;
-      else c = base * 100 + t * 0.5 + ps.filter(p => p.mixed).length * 0.05 + new Set(parts.map(u => items[u.i].style)).size * 0.01;
+      if (phase === 1) c = base - 0.1 * (parts.reduce((s, u) => s + size(u), 0) / cap) ** 2 + n * 0.002;
+      else c = base * 100 + n + ps.filter(p => p.mixed).length * 0.05 + new Set(parts.map(u => items[u.i].style)).size * 0.01;
     }
     cmemo.set(k, c); return c;
   };
@@ -1047,7 +1083,7 @@ function packContainers(units, cap, base, smCap) {
   };
   search();
   // try cheaper container mixes directly: k big + m small containers, randomized best-fit
-  const fitT = P.mixed ? 2 : 0;
+  const fitT = maxT;
   const realCost = list => list.reduce((s, b) => { const n = plan(b.parts, Math.max(0, tierFor(b.parts))).length; return s + (smCap && n <= smCap ? 0.6 : 1); }, 0);
   let seed = 12345; const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
   const load = rest.reduce((s, u) => s + size(u), 0);
@@ -1100,6 +1136,7 @@ function packContainers(units, cap, base, smCap) {
 let palCache = null;
 function runPal() {
   const P = S.pal;
+  P.mixed = +P.mixLv > 0;
   const base = palItems(), items = base.items, all = base;
   const groups = [];
   for (const it of items) if (it.qty > 0 && !groups.includes(it.grp)) groups.push(it.grp);
@@ -1114,7 +1151,7 @@ function runPal() {
   const ports = [];
   for (const it of items) if (it.qty > 0 && !ports.includes(it.port)) ports.push(it.port);
   const portOf = ps => [...new Set(ps.flatMap(p => p.parts.map(q => items[q.i].port)))].filter(Boolean).sort((a, b) => ports.indexOf(a) - ports.indexOf(b)).join(' + ');
-  const ck = JSON.stringify([P.rows, P.pl, P.pw, P.ph, P.maxH, P.kg, P.maxPkg, P.mixed, P.split, P.small, P.keep, P.portSep, P.defKg, P.cap, S.conts, S.margin]);
+  const ck = JSON.stringify([P.rows, P.pl, P.pw, P.ph, P.maxH, P.kg, P.maxPkg, P.mixed, P.mixLv, P.split, P.small, P.keep, P.portSep, P.defKg, P.cap, S.conts, S.margin]);
   if (!palCache || palCache.k !== ck) palCache = { k: ck, a: {} };
   const cacheA = palCache.a;
   const assign = mainId => {
@@ -1125,7 +1162,7 @@ function runPal() {
       const units = items.filter(it => it.qty > 0 && it.cpp && it.grp === g).map(it => ({ i: it.i, qty: it.qty }));
       let bins;
       if (P.keep) bins = packContainers(units, M.cap, base, P.small && sm && sm.cap && mainId !== '20GP' ? sm.cap : 0);
-      else { const pals = palPlan(units, P.mixed ? 2 : 0, base).pallets; bins = []; for (let k = 0; k < pals.length; k += M.cap) bins.push({ pallets: pals.slice(k, k + M.cap) }); }
+      else { const pals = palPlan(units, P.mixed ? +P.mixLv : 0, base).pallets; bins = []; for (let k = 0; k < pals.length; k += M.cap) bins.push({ pallets: pals.slice(k, k + M.cap) }); }
       const cs = bins.map((b, k) => {
         const T = P.small && sm && sm.cap && mainId !== '20GP' && b.pallets.length <= sm.cap && b.pallets.length < M.cap ? sm : M;
         const port = portOf(b.pallets);
@@ -1189,21 +1226,21 @@ function runPal() {
   $('#ovS').textContent = `${fmt(ctnOf(mine))} ctn · ${fmt(volOf(mine), 2)} CBM · ${fmt(kgOf(mine))} kg`;
   const inCur = new Set(mine.flatMap(p => p.parts.map(q => q.i)));
   $('#legend').innerHTML = items.filter(it => it.qty && (!cur || inCur.has(it.i))).map(it => `<span style="--c:${PAL[it.i % PAL.length]}">${esc(it.name)}</span>`).join('') + `<span style="--c:#a8865a">${L('팔렛', 'Pallet')}</span>`;
-  const itemRows = items.filter(it => it.qty).map(it => `<tr><td><span class="dot" style="background:${PAL[it.i % PAL.length]}"></span> ${esc(it.name)}</td><td>${esc(it.grp)}${it.port ? ' · ' + esc(it.port) : ''}</td><td>${fmt(it.l / 10, 1)}×${fmt(it.w / 10, 1)}×${fmt(it.h / 10, 1)}</td><td class="n">${fmt(it.qty)}</td><td class="n">${it.per}</td><td class="n">${it.layers}</td><td class="n">${fmt(it.cpp)}</td><td class="n">${it.pcs ? fmt(it.cpp * it.pcs) : ''}</td><td class="n">${it.cpp ? fmt(it.qty / it.cpp, 2) : '–'}</td></tr>`).join('');
+  const itemRows = items.filter(it => it.qty).map(it => `<tr><td><span class="dot" style="background:${PAL[it.i % PAL.length]}"></span> ${esc(it.name)}</td><td>${esc([it.erp, it.bst].filter(Boolean).join(' · '))}</td><td class="n">${it.pq ? fmt(it.pq) : ''}</td><td>${esc(it.grp)}${it.port ? ' · ' + esc(it.port) : ''}</td><td>${fmt(it.l / 10, 1)}×${fmt(it.w / 10, 1)}×${fmt(it.h / 10, 1)}</td><td class="n">${fmt(it.qty)}</td><td class="n">${it.per}</td><td class="n">${it.layers}</td><td class="n">${fmt(it.cpp)}</td><td class="n">${it.pcs ? fmt(it.cpp * it.pcs) : ''}</td><td class="n">${it.cpp ? fmt(it.qty / it.cpp, 2) : '–'}</td></tr>`).join('');
   const desc = p => p.parts.map(q => `${esc(items[q.i].name)} ${q.n}`).join(' + ');
   const start = 0;
   const palRows = mine.map((p, k) => `<tr><td>${start + k + 1}</td><td>${desc(p)}${p.mixed ? ' <span class="tag" style="margin:0">MIXED</span>' : ''}</td><td class="n">${ctnOf([p])}</td><td class="n">${fmt(p.h)}</td><td class="n">${fmt(p.kg)}</td></tr>`).join('');
   const contRows = (list || []).map(c => `<tr><td>${esc(c.T.c.name)} ${L(c.no + '호', '#' + c.no)}</td><td>${esc(c.g)}</td><td>${esc(c.port)}</td><td class="n">${c.pallets.length}</td><td class="n">${fmt(ctnOf(c.pallets))}</td><td class="n">${fmt(volOf(c.pallets), 2)}</td><td class="n">${fmt(kgOf(c.pallets))}</td></tr>`).join('');
   $('#detail').innerHTML = `<div class="sec"><h3>${L('품목별 팔렛 계산', 'Pallets per item')}</h3>
     <p class="sum">${L(`팔렛 ${fmt(+P.pl)}×${fmt(+P.pw)}×${fmt(+P.ph)} mm, 높이 한도 ${fmt(+P.maxH)} mm → 카톤 쌓는 높이 ${fmt(all.Hav)} mm`, `Pallet ${fmt(+P.pl)}×${fmt(+P.pw)}×${fmt(+P.ph)} mm, height limit ${fmt(+P.maxH)} mm → ${fmt(all.Hav)} mm for cartons`)} · ${L('총 팔렛', 'total pallets')} <strong>${np}</strong></p>
-    <div class="scroll"><table class="t"><thead><tr><th>${L('품명', 'Item')}</th><th>PO/INV</th><th>${L('규격 cm', 'Size cm')}</th><th class="n">ctn</th><th class="n">${L('단당', 'per layer')}</th><th class="n">${L('단수', 'layers')}</th><th class="n">${L('ctn/팔렛', 'ctn/pallet')}</th><th class="n">${L('pcs/팔렛', 'pcs/pallet')}</th><th class="n">${L('팔렛 환산', 'pallets')}</th></tr></thead><tbody>${itemRows}</tbody></table></div>
+    <div class="scroll"><table class="t"><thead><tr><th>${L('품명', 'Item')}</th><th>ERP · BUYER</th><th class="n">${L('주문 pcs', "Q'TY pcs")}</th><th>PO/INV</th><th>${L('규격 cm', 'Size cm')}</th><th class="n">ctn</th><th class="n">${L('단당', 'per layer')}</th><th class="n">${L('단수', 'layers')}</th><th class="n">${L('ctn/팔렛', 'ctn/pallet')}</th><th class="n">${L('pcs/팔렛', 'pcs/pallet')}</th><th class="n">${L('팔렛 환산', 'pallets')}</th></tr></thead><tbody>${itemRows}</tbody></table></div>
     <h3 style="margin-top:18px">${L('컨테이너별 요약', 'By container')}</h3>
     <div class="scroll"><table class="t"><thead><tr><th>${L('컨테이너', 'Container')}</th><th>PO/INV</th><th>PORT</th><th class="n">PL</th><th class="n">ctn</th><th class="n">CBM</th><th class="n">kg</th></tr></thead><tbody>${contRows || `<tr><td colspan="7">${L('실을 팔렛이 없습니다.', 'No pallets to load.')}</td></tr>`}</tbody></table></div>
     <h3 style="margin-top:18px">${cur ? lab(cur) + ' ' : ''}${L('팔렛 목록 (안쪽부터)', 'pallet list (from the back)')}</h3>
     <div class="scroll"><table class="t stack"><thead><tr><th>PL#</th><th>${L('내용 (품명 ctn)', 'Contents (item ctn)')}</th><th class="n">ctn</th><th class="n">${L('높이 mm', 'Height mm')}</th><th class="n">kg</th></tr></thead><tbody>${palRows}</tbody></table></div>
     <p class="hint">${L('PO/INV(INV#)마다 따로 컨테이너를 잡고, 같은 품번은 한 컨테이너에 모읍니다 (한 컨테이너보다 많을 때만 나눕니다). 팔렛 수가 큰 품번부터 가장 잘 맞는 컨테이너에 넣고, 컨테이너 하나를 비울 수 있으면 품번을 옮겨 대수를 줄입니다. PORT(JTSA, MM 등)는 따로 싣고, 그래야 대수가 줄어들 때만 섞습니다. 팔렛은 품번별로 꽉 채우고, 그래도 넘칠 때만 같은 스타일끼리, 마지막으로 다른 스타일과 MIXED 팔렛을 만듭니다. PL#는 컨테이너마다 1부터 셉니다.', 'Each PO/INV (INV#) gets its own containers and each SKU stays in one container (split only if it is bigger than one). The largest SKUs go first into the best-fitting container, and SKUs are moved when that empties a container. Each PORT (JTSA, MM …) is loaded separately and mixed only when that saves a container. Pallets hold one SKU; leftovers are combined only when needed, same style first, then a MIXED pallet. PL# restarts at 1 in each container.')}</p>
     <div class="btns"><button class="btn pri" id="xlsx">${L('엑셀 다운로드 (로딩 플랜)', 'Download Excel (loading plan)')}</button><button class="btn" id="copy">${L('결과 복사 (엑셀 붙여넣기용)', 'Copy results (for Excel)')}</button><span class="hint" id="copied"></span></div></div>`;
-  xlsxSheets = () => { const e = palExport(list || [], items); return [{ name: 'LOADING PLAN', aoa: e.aoa, merges: e.merges }, { name: 'PALLETS', aoa: e.pal }]; };
+  xlsxSheets = () => { const e = palExport(list || [], items); return [{ name: 'LOADING PLAN', aoa: e.aoa, merges: e.merges, totals: e.totals, bold: e.bold, cbm: e.cbm }, { name: 'PALLETS', aoa: e.pal, mixedCol: 8, bold: [0, 3] }]; };
   copyText = () => {
     const out = [['PO/INV', L('컨테이너', 'Container'), 'PL#', L('내용', 'Contents'), 'ctn', L('높이 mm', 'Height mm'), 'kg', 'MIXED'].join('\t')];
     const seen = {};
@@ -1224,13 +1261,13 @@ function parseHeaderPaste(txt) {
   const cols = lines[hi].split('\t').map(x => x.trim());
   const H = cols.map(normH);
   const dim = k => findCol(H, new RegExp('^' + k + '(\\((CM|MM)\\))?$'));
-  const ix = { ctn: findCol(H, /^CTNQ?TY$/, /^CTNS?$/, /^CARTONS?$/), l: dim('L'), w: dim('W'), h: dim('H'), pcs: findCol(H, /^PCS\/?CTN$/, /PCSPERCTN/), inv: findCol(H, /^INV/, /INVOICE/), po: findCol(H, /^BUYERPO/, /^PO/), port: findCol(H, /^PORT$/), style: findCol(H, /^STYLENAME$/, /^STYLE$/), color: findCol(H, /^COLOU?R$/), kg: findCol(H, /^(GW|GWKG|GROSSWEIGHT|KG|WEIGHT|CTNKG)$/) };
+  const ix = { ctn: findCol(H, /^CTNQ?TY$/, /^CTNS?$/, /^CARTONS?$/), l: dim('L'), w: dim('W'), h: dim('H'), pcs: findCol(H, /^PCS\/?CTN$/, /PCSPERCTN/), inv: findCol(H, /^INV/, /INVOICE/), po: findCol(H, /^BUYERPO/, /^PO/), port: findCol(H, /^PORT$/), style: findCol(H, /^STYLENAME$/, /^STYLE$/, /^DESCRIPTION$/), color: findCol(H, /^COLOU?R$/), erp: findCol(H, /^STYLENO$/, /^ERP/), bst: findCol(H, /^BUYERSTYLE/, /^SKU$/), pq: findCol(H, /^QTY(\(PCS\))?$/, /^PCS$/), kg: findCol(H, /^(GW|GWKG|GROSSWEIGHT|KG|WEIGHT|CTNKG)$/) };
   const f = /MM/.test(H[ix.l]) ? 1 : 10;
   const rows = lines.slice(hi + 1).map(l => l.split('\t')).filter(c => num(c[ix.ctn]) > 0 && num(c[ix.l]) > 0 && !/TOTAL/i.test(c.slice(0, 2).join(' ')) && !isHead(c.join('\t')))
     .map(c => {
       const g = k => k >= 0 ? String(c[k] ?? '').trim() : '';
       const style = g(ix.style);
-      return { name: [style, g(ix.color)].filter(Boolean).join(' / ') || g(0), style, l: num(c[ix.l]) * f, w: num(c[ix.w]) * f, h: num(c[ix.h]) * f, kg: ix.kg >= 0 ? num(c[ix.kg]) : 0, qty: Math.round(num(c[ix.ctn])), pcs: Math.round(num(c[ix.pcs])), grp: g(ix.inv) || g(ix.po), port: g(ix.port), raw: cols.map((_, k) => String(c[k] ?? '').trim()) };
+      return { name: style || g(0), color: g(ix.color), erp: g(ix.erp), bst: g(ix.bst), pq: ix.pq >= 0 ? Math.round(num(c[ix.pq])) : 0, style, l: num(c[ix.l]) * f, w: num(c[ix.w]) * f, h: num(c[ix.h]) * f, kg: ix.kg >= 0 ? num(c[ix.kg]) : 0, qty: Math.round(num(c[ix.ctn])), pcs: Math.round(num(c[ix.pcs])), grp: g(ix.inv) || g(ix.po), port: g(ix.port), raw: cols.map((_, k) => String(c[k] ?? '').trim()) };
     });
   return { cols, rows };
 }
@@ -1239,14 +1276,14 @@ const cellV = v => { const t = String(v ?? '').trim(); return /^-?\d+(\.\d+)?$/.
 function palExport(list, items) {
   const P = S.pal;
   const generic = !(P.cols && P.cols.length);
-  const cols = generic ? ['PO/INV', 'PORT', 'STYLE NAME', 'ITEM', "Q'TY", "CTN Q'TY", 'CBM', 'PCS/CTN', 'L (cm)', 'W (cm)', 'H (cm)', 'PL', 'CONT'] : [...P.cols];
+  const cols = generic ? ['PO/INV', 'PORT', 'STYLE NAME', 'ERP STYLE', 'BUYER STYLE', 'COLOR', "Q'TY", "CTN Q'TY", 'CBM', 'PCS/CTN', 'L (cm)', 'W (cm)', 'H (cm)', 'PL', 'CONT'] : [...P.cols];
   const H = cols.map(normH);
-  const iq = findCol(H, /^QTY$/, /^PCS$/), ic = findCol(H, /^CTNQ?TY$/, /^CTNS?$/, /^CARTONS?$/), iv = findCol(H, /^CBM$/), idst = findCol(H, /^DEST/), isty = findCol(H, /^STYLENAME$/, /^STYLE$/, /^ITEM$/);
+  const iq = findCol(H, /^QTY$/, /^PCS$/), ic = findCol(H, /^CTNQ?TY$/, /^CTNS?$/, /^CARTONS?$/), iv = findCol(H, /^CBM$/), idst = findCol(H, /^DEST/), isty = findCol(H, /^STYLENAME$/, /^STYLE$/, /^ITEM$/), icol = findCol(H, /^COLOU?R$/), ierp = findCol(H, /^STYLENO$/, /^ERP/), ibst = findCol(H, /^BUYERSTYLE/, /^SKU$/), iport = findCol(H, /^PORT$/), iinv = findCol(H, /^INV/, /INVOICE/);
   let ip = findCol(H, /^PL$/, /^PALLETS?$/), ik = findCol(H, /^CONT/);
   if (ip < 0) { cols.push('PL'); ip = cols.length - 1; }
   if (ik < 0) { cols.push('CONT'); ik = cols.length - 1; }
-  const W = cols.length, aoa = [cols], merges = [];
-  const origQ = it => { const r = P.rows[it.i]; return !generic && r.raw && iq >= 0 && num(r.raw[iq]) ? num(r.raw[iq]) : it.pcs ? it.qty * it.pcs : 0; };
+  const W = cols.length, aoa = [cols], merges = [], totals = [];
+  const origQ = it => { const r = P.rows[it.i]; return +r.pq > 0 ? +r.pq : !generic && r.raw && iq >= 0 && num(r.raw[iq]) ? num(r.raw[iq]) : it.pcs ? it.qty * it.pcs : 0; };
   const ctnLeft = items.map(it => it.qty), pcsLeft = items.map(origQ);
   const pal = [['CONT', 'PO/INV', 'PORT', 'PL#', L('내용', 'Contents'), 'ctn', L('높이 mm', 'Height mm'), 'kg', 'MIXED']];
   const groups = [...new Set(list.map(c => c.g))];
@@ -1263,8 +1300,12 @@ function palExport(list, items) {
       for (const [i, n] of [...m].sort((a, b) => a[0] - b[0])) {
         const it = items[i], r = P.rows[i];
         let row;
-        if (generic) row = [it.grp, it.port, it.style, it.name, '', '', '', it.pcs || '', it.l / 10, it.w / 10, it.h / 10, '', ''];
-        else { row = Array.from({ length: W }, (_, k) => cellV((r.raw || [])[k])); if (!r.raw) row[isty >= 0 ? isty : 0] = it.name; }
+        if (generic) row = [it.grp, it.port, P.rows[i].name || it.name, it.erp, it.bst, it.color, '', '', '', it.pcs || '', it.l / 10, it.w / 10, it.h / 10, '', ''];
+        else {
+          row = Array.from({ length: W }, (_, k) => cellV((r.raw || [])[k]));
+          const put = (k, v) => { if (k >= 0 && v !== '' && v != null) row[k] = cellV(v); };
+          put(isty, r.name); put(icol, r.color); put(ierp, r.erp); put(ibst, r.bst); put(iport, r.port); put(iinv, r.grp);
+        }
         ctnLeft[i] -= n;
         const pcs = ctnLeft[i] <= 0 ? pcsLeft[i] : it.pcs ? n * it.pcs : 0;
         pcsLeft[i] -= pcs;
@@ -1283,12 +1324,12 @@ function palExport(list, items) {
     if (iq >= 0) t[iq] = sum.q; if (ic >= 0) t[ic] = sum.c; if (iv >= 0) t[iv] = Math.round(sum.v * 1000) / 1000; t[ip] = sum.p;
     const first = Math.min(...[iq, ic, iv].filter(k => k > 0));
     if (isFinite(first) && first > 1) merges.push({ s: { r: aoa.length, c: 0 }, e: { r: aoa.length, c: first - 1 } });
-    aoa.push(t);
+    totals.push(aoa.length); aoa.push(t);
   }
-  return { aoa, merges, pal };
+  return { aoa, merges, pal, totals, bold: [ip, ik], cbm: iv };
 }
 let XLSXp = null;
-const loadXLSX = () => XLSXp || (XLSXp = new Promise((res, rej) => { if (window.XLSX) return res(window.XLSX); const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = () => res(window.XLSX); s.onerror = () => { XLSXp = null; rej(new Error('xlsx')); }; document.head.appendChild(s); }));
+const loadXLSX = () => XLSXp || (XLSXp = new Promise((res, rej) => { if (window.XLSX) return res(window.XLSX); const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js'; s.onload = () => res(window.XLSX); s.onerror = () => { XLSXp = null; rej(new Error('xlsx')); }; document.head.appendChild(s); }));
 let dlP = null;
 const getDL = () => dlP || (dlP = (window.claude && claude.use ? claude.use('downloads') : Promise.resolve(null)).catch(() => null));
 async function saveXlsx(sheets, filename) {
@@ -1297,7 +1338,24 @@ async function saveXlsx(sheets, filename) {
   for (const sh of sheets) {
     const ws = X.utils.aoa_to_sheet(sh.aoa);
     if (sh.merges) ws['!merges'] = sh.merges;
-    ws['!cols'] = sh.aoa[0].map((h, k) => ({ wch: Math.min(40, Math.max(6, ...sh.aoa.slice(0, 200).map(r => String(r[k] ?? '').length)) + 2) }));
+    ws['!cols'] = sh.aoa[0].map((h, k) => ({ wch: Math.min(40, Math.max(7, ...sh.aoa.slice(0, 300).map(r => String(r[k] ?? '').length)) + 3) }));
+    // look of the TOUS loading plan: green bold header, blue bold totals, thin borders, centered Calibri 12
+    const line = { style: 'thin', color: { rgb: '000000' } }, border = { top: line, bottom: line, left: line, right: line };
+    const bold = new Set(sh.bold || []), tot = new Set(sh.totals || []);
+    const nR = sh.aoa.length, nC = sh.aoa[0].length;
+    for (let r = 0; r < nR; r++) for (let c = 0; c < nC; c++) {
+      const ref = X.utils.encode_cell({ r, c });
+      if (!ws[ref]) ws[ref] = { t: 's', v: '' };
+      const head = r === 0, total = tot.has(r), mixed = sh.mixedCol != null && r > 0 && sh.aoa[r][sh.mixedCol] === 'MIXED';
+      const st = { font: { name: 'Calibri', sz: total ? 13 : 12, bold: head || total || bold.has(c) }, alignment: { horizontal: 'center', vertical: 'center', wrapText: head }, border };
+      if (head) st.fill = { patternType: 'solid', fgColor: { rgb: 'B4E5A2' } };
+      else if (total) st.fill = { patternType: 'solid', fgColor: { rgb: '9DC3E6' } };
+      else if (mixed) st.fill = { patternType: 'solid', fgColor: { rgb: 'FFF2CC' } };
+      ws[ref].s = st;
+      if (c === sh.cbm && r > 0 && typeof ws[ref].v === 'number') ws[ref].z = '0.000';
+    }
+    ws['!rows'] = [{ hpt: 30 }];
+    ws['!freeze'] = { xSplit: 0, ySplit: 1 };
     X.utils.book_append_sheet(wb, ws, sh.name);
   }
   const blob = new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -1352,7 +1410,7 @@ document.addEventListener('click', e => {
   if (t.dataset.psel) { S.pal.sel = t.dataset.psel; S.pal.ci = 0; run(); return; }
   if (t.dataset.pci) { S.pal.ci = +t.dataset.pci; run(); return; }
   if (t.dataset.pdel) { S.pal.rows.splice(+t.dataset.pdel, 1); renderInputs(); run(); return; }
-  if (t.id === 'paddRow') { const p = S.pal.rows[S.pal.rows.length - 1]; S.pal.rows.push({ name: '', l: p ? p.l : 600, w: p ? p.w : 400, h: p ? p.h : 300, kg: p ? p.kg : 8, qty: 0, pcs: 0, grp: p ? p.grp || '' : '' }); renderInputs(); run(); return; }
+  if (t.id === 'paddRow') { const p = S.pal.rows[S.pal.rows.length - 1]; S.pal.rows.push({ name: '', l: p ? p.l : 600, w: p ? p.w : 400, h: p ? p.h : 300, kg: p ? p.kg : 8, qty: 0, pcs: 0, grp: p ? p.grp || '' : '', port: p ? p.port || '' : '' }); renderInputs(); run(); return; }
   if (t.id === 'pclear') { S.pal.rows = [{ name: '', l: 600, w: 400, h: 300, kg: 8, qty: 0, pcs: 0 }]; renderInputs(); run(); return; }
   if (t.id === 'ppasteT') { $('#ppasteBox').hidden = !$('#ppasteBox').hidden; return; }
   if (t.id === 'ppasteGo' || t.id === 'ppasteRep') {
