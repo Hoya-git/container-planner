@@ -109,8 +109,9 @@ footer{color:var(--mute);font-size:13px;padding:24px 0 40px}
 <body>
 <div class="wrap">
 <header>
-  <div class="lang" role="group" aria-label="Language"><button data-lang="ko">한국어</button><button data-lang="en">English</button></div>
+  <div class="lang" role="group" aria-label="Language"><button data-lang="ko">한국어</button><button data-lang="en">English</button><button id="resetAll" data-en="Start over">새로 시작</button></div>
   <h1 data-en="Container load planner">컨테이너 적재 플래너</h1>
+  <p class="hint" style="margin:0 0 6px" data-en="What you enter is saved only in this browser on this computer. Nobody else can see it, and you cannot see theirs.">입력한 데이터는 이 컴퓨터의 이 브라우저에만 저장됩니다. 다른 사람은 볼 수 없고, 나도 다른 사람의 데이터를 볼 수 없습니다.</p>
   <p data-en="Enter carton size, weight and quantity to see how many cartons fit in a 20ft, 40ft or 40ft HC container, with a 3D load plan, for floor-loaded cartons or pallets. Free, runs in the browser, nothing to install.">카톤 규격, 중량, 수량을 넣으면 20ft · 40ft · 40ft HC에 몇 박스가 들어가는지 계산하고 3D 적재 도면을 바로 보여 줍니다. 카톤 그대로 싣는 선적과 팔렛 선적을 모두 계산합니다. 설치 없이 브라우저에서 무료로 씁니다.</p>
 </header>
 <div class="modes" role="group"><button data-mode="carton" data-en="Carton shipping (floor load)">카톤 선적 (바닥 적재)</button><button data-mode="pallet" data-en="Pallet shipping">팔렛 선적</button></div>
@@ -415,11 +416,11 @@ const DEF = {
   pal: { pl: 1200, pw: 800, ph: 144, maxH: 2200, kg: 25, maxPkg: 0, maxCkg: 15, mixed: true, split: true, small: true, keep: true, portSep: true, defKg: 8, order: 'input', sel: '40HC', ci: 0,
     cap: { '20GP': 11, '40GP': 23, '40HC': 23, '45HC': 25 },
     rows: [
-      { name: 'MINI CESTA SOLAPA / ROSA', l: 600, w: 400, h: 330, kg: 6, qty: 32, pcs: 16, grp: 'INV-001' },
-      { name: 'MINI CESTA SOLAPA / NEGRO', l: 600, w: 400, h: 330, kg: 6, qty: 32, pcs: 16, grp: 'INV-001' },
-      { name: 'MINI CESTA SOLAPA / BEIGE', l: 600, w: 400, h: 330, kg: 6, qty: 32, pcs: 16, grp: 'INV-001' },
-      { name: 'BOWLING M. / NEGRO', l: 600, w: 400, h: 400, kg: 9, qty: 500, pcs: 4, grp: 'INV-002' },
-      { name: 'BILLETERA S.', l: 400, w: 400, h: 230, kg: 7, qty: 90, pcs: 44, grp: 'INV-002' }] }
+      { name: 'SAMPLE A / RED', l: 600, w: 400, h: 330, kg: 6, qty: 32, pcs: 16, grp: 'INV-001' },
+      { name: 'SAMPLE A / BLACK', l: 600, w: 400, h: 330, kg: 6, qty: 32, pcs: 16, grp: 'INV-001' },
+      { name: 'SAMPLE A / WHITE', l: 600, w: 400, h: 330, kg: 6, qty: 32, pcs: 16, grp: 'INV-001' },
+      { name: 'SAMPLE B / BLACK', l: 600, w: 400, h: 400, kg: 9, qty: 500, pcs: 4, grp: 'INV-002' },
+      { name: 'SAMPLE C', l: 400, w: 400, h: 230, kg: 7, qty: 90, pcs: 44, grp: 'INV-002' }] }
 };
 let S;
 try { S = JSON.parse(localStorage.getItem('lp-planner-v1')); } catch (e) { S = null; }
@@ -434,6 +435,7 @@ if (S.pal.small == null) S.pal.small = true;
 if (S.pal.keep == null) S.pal.keep = true;
 if (S.mix.keep == null) S.mix.keep = true;
 if (S.pal.portSep == null) S.pal.portSep = true;
+if (S.pal.rows.some(r => /^(MINI CESTA SOLAPA|BOWLING M\. \/ NEGRO|BILLETERA S\.)/.test(r.name || '')) && S.pal.rows.length === 5) { S.pal.rows = JSON.parse(JSON.stringify(DEF.pal.rows)); delete S.pal.cols; }
 if (S.pal.defKg == null) S.pal.defKg = 8;
 const save = () => { try { localStorage.setItem('lp-planner-v1', JSON.stringify(S)); } catch (e) {} };
 
@@ -1322,6 +1324,11 @@ document.addEventListener('change', e => {
 });
 $('#unit').addEventListener('change', e => { S.unit = e.target.value; renderInputs(); save(); });
 document.addEventListener('click', e => {
+  if (e.target.id === 'resetAll') {
+    const lang = S.lang;
+    S = JSON.parse(JSON.stringify(DEF)); S.lang = lang; S.pal.portSep = true; S.pal.defKg = 8;
+    save(); location.reload(); return;
+  }
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.mode) { S.tab = t.dataset.mode === 'pallet' ? 'pal' : (S.lastC || 'single'); renderInputs(); run(); return; }
   if (t.dataset.psel) { S.pal.sel = t.dataset.psel; S.pal.ci = 0; run(); return; }
