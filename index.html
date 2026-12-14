@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>컨테이너 적재 플래너</title>
+<meta name="claude:search" content="카톤 규격, 중량, 수량을 입력하면 20ft, 40ft, 40ft HC 컨테이너에 몇 박스가 들어가는지 계산하고 3D 적재 도면을 보여 주는 무료 웹 도구입니다. 단일 카톤 최대 적재, 여러 카톤 혼적, 이너 팩을 카톤에 넣는 계산과 팔레트 적재를 지원합니다. 짙은 남색 화면에 3D 컨테이너 뷰와 바닥 배치도가 있는 container loading calculator, load plan, CBM calculator입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=Noto+Sans+KR:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0f3157;--panel2:#123a66;--line:#21507f;--ink:#ffffff;--mute:#a9c4de;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#7ee0b5}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;font-weight:300;line-height:1.05}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1400px;margin:0 auto;padding:0 20px}
+header{padding:26px 0 14px}
+.lang{float:right;display:flex;gap:4px;margin:0 0 8px 12px}
+.lang button{background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 12px;min-height:40px;cursor:pointer;color:var(--mute);font-size:14px}
+.lang button[aria-pressed=true]{background:var(--panel2);color:#fff;border-color:var(--sky)}
+header h1{font-size:clamp(32px,4.4vw,50px)}
+header p{margin:8px 0 0;color:var(--mute);max-width:70ch}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 18px}
+.modes{display:inline-flex;background:var(--panel);border-radius:12px;padding:4px;gap:4px;margin-top:14px;flex-wrap:wrap}
+.modes button{background:transparent;border:0;border-radius:9px;padding:10px 20px;min-height:44px;cursor:pointer;color:var(--mute);font-size:16px}
+.modes button[aria-pressed=true]{background:var(--pink);color:#fff;font-weight:600}
+.warn{background:#3a1d3a;border-left:4px solid var(--pink);border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:14px}
+.warn p{margin:2px 0}
+nav button{background:transparent;border:1px solid var(--line);border-radius:999px;padding:9px 18px;min-height:44px;cursor:pointer;color:var(--mute)}
+nav button[aria-selected=true]{background:var(--sky);border-color:var(--sky);color:#0a2540;font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);gap:20px;align-items:start}
+body.wide .grid{grid-template-columns:minmax(0,480px) minmax(0,1fr)}
+@media(max-width:900px){.grid,body.wide .grid{grid-template-columns:minmax(0,1fr)}}
+aside{background:var(--panel);border-radius:14px;padding:18px}
+aside h3{font-size:15px;font-weight:600;color:var(--sky);margin:18px 0 8px}
+aside h3:first-child{margin-top:0}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+label{display:block;font-size:13px;color:var(--mute)}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:16px;min-height:44px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--sky);outline-offset:1px}
+.chk{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;min-height:0;accent-color:var(--sky)}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}
+.btn.pri{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:600}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.unit{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.unit select{width:auto}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;color:var(--sky);font-size:14px;min-height:32px}
+.ctab{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.ctab td,.ctab th{padding:3px 2px;text-align:left;font-weight:400;color:var(--mute)}
+.ctab input{padding:6px;min-height:36px;font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.card{background:var(--panel);border:2px solid transparent;border-radius:12px;padding:12px 14px;text-align:left;cursor:pointer;color:var(--ink)}
+.card[aria-pressed=true]{border-color:var(--sky);background:var(--panel2)}
+.card b{display:block;font-size:15px;font-weight:600}
+.card small{color:var(--mute);font-size:13px}
+.card .big{font-family:"Hanken Grotesk",sans-serif;font-size:34px;font-weight:300;line-height:1.1;margin-top:6px}
+.card .big span{font-size:15px;color:var(--mute);margin-left:4px}
+.bar{height:6px;border-radius:3px;background:var(--bg);margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--sky)}
+.bar.w i{background:var(--pink)}
+.meta{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:6px}
+.tag{display:inline-block;background:var(--pink);color:#fff;font-size:12px;border-radius:999px;padding:1px 8px;margin-top:6px}
+.viewer{position:relative;background:#0d2d4f;border-radius:14px;overflow:hidden;height:clamp(340px,52vh,560px)}
+.viewer canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.ov{position:absolute;left:14px;top:12px;pointer-events:none;text-shadow:0 1px 3px #0a2540}
+.ov h2{font-size:clamp(22px,3vw,32px)}
+.ov p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.vbtn{position:absolute;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:60%}
+.vbtn button{background:rgba(10,37,64,.75);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:38px;cursor:pointer;font-size:14px}
+.vfoot{position:absolute;left:14px;right:14px;bottom:10px;display:flex;gap:12px;align-items:center;font-size:13px;color:var(--mute)}
+.vfoot input{flex:1;min-height:30px;padding:0;accent-color:var(--pink)}
+.nogl{position:absolute;inset:0;display:none;place-items:center;color:var(--mute);padding:20px;text-align:center}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:10px 0 0}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:-1px}
+.pick{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.pick button{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px;min-height:40px;cursor:pointer;font-size:14px}
+.pick button[aria-pressed=true]{background:var(--sky);color:#0a2540;border-color:var(--sky)}
+.sec{background:var(--panel);border-radius:14px;padding:18px;margin-top:16px}
+.sec h3{font-size:20px;margin-bottom:10px}
+.sum{font-size:17px;margin:0 0 6px}
+.sum strong{color:var(--sky);font-weight:600}
+.reco{background:var(--pink);color:#fff;border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:15px}
+svg.plan{width:100%;height:auto;display:block;background:#0d2d4f;border-radius:8px}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th,table.t td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.t th{color:var(--mute);font-weight:400}
+table.t td.n,table.t th.n{text-align:right}
+.scroll{overflow-x:auto}
+.mix{width:100%;border-collapse:collapse;font-size:14px}
+.mix th{color:var(--mute);font-weight:400;font-size:12px;text-align:left;padding:2px}
+.mix td{padding:2px}
+.mix input{padding:6px;min-height:40px;font-size:15px}
+.mix input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--sky)}
+.mix .x{background:none;border:0;color:var(--mute);cursor:pointer;min-height:40px;padding:0 6px;font-size:18px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:3px}
+.muted{color:var(--mute)}
+footer{color:var(--mute);font-size:13px;padding:24px 0 40px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="lang" role="group" aria-label="Language"><button data-lang="ko">한국어</button><button data-lang="en">English</button></div>
+  <h1 data-en="Container load planner">컨테이너 적재 플래너</h1>
+  <p data-en="Enter carton size, weight and quantity to see how many cartons fit in a 20ft, 40ft or 40ft HC container, with a 3D load plan, for floor-loaded cartons or pallets. Free, runs in the browser, nothing to install.">카톤 규격, 중량, 수량을 넣으면 20ft · 40ft · 40ft HC에 몇 박스가 들어가는지 계산하고 3D 적재 도면을 바로 보여 줍니다. 카톤 그대로 싣는 선적과 팔렛 선적을 모두 계산합니다. 설치 없이 브라우저에서 무료로 씁니다.</p>
+</header>
+<div class="modes" role="group"><button data-mode="carton" data-en="Carton shipping (floor load)">카톤 선적 (바닥 적재)</button><button data-mode="pallet" data-en="Pallet shipping">팔렛 선적</button></div>
+<nav role="tablist" id="subnav">
+  <button role="tab" data-tab="single" aria-selected="true" data-en="Single carton">단일 카톤</button>
+  <button role="tab" data-tab="mix" aria-selected="false" data-en="Mixed cartons">혼적 (여러 카톤)</button>
+  <button role="tab" data-tab="inner" aria-selected="false" data-en="Inner → carton">이너 → 카톤</button>
+</nav>
+<div class="grid">
+<aside>
+  <div class="unit"><label for="unit" style="flex:none" data-en="Length unit">길이 단위</label><select id="unit"><option value="mm">mm</option><option value="cm">cm</option><option value="in">inch</option></select></div>
+  <div id="in-single"></div>
+  <div id="in-mix" hidden></div>
+  <div id="in-inner" hidden></div>
+  <div id="in-pal" hidden></div>
+  <details>
+    <summary data-en="Container inside dimensions · clearance">컨테이너 내부 규격 · 여유 공간</summary>
+    <div id="contEdit"></div>
+    <p class="hint" data-en="Typical inside dimensions and max payload. They vary by carrier and box, so change them to your real values. Clearance is subtracted from length, width and height (mm).">일반적인 내부 치수와 최대 적재 중량입니다. 선사와 컨테이너마다 다르니 실제 값으로 고쳐 쓰세요. 여유 공간은 길이·폭·높이에서 빼고 계산합니다 (mm).</p>
+  </details>
+</aside>
+<section>
+  <div id="reco"></div>
+  <div class="cards" id="cards"></div>
+  <div class="viewer">
+    <canvas id="cv"></canvas>
+    <div class="nogl" id="nogl" data-en="The 3D view cannot open here. Results and the floor plan are below.">3D 화면을 열 수 없습니다. 계산 결과와 배치도는 아래에서 볼 수 있습니다.</div>
+    <div class="ov"><h2 id="ovT" data-en="Calculating…">계산 중…</h2><p id="ovS"></p></div>
+    <div class="vbtn">
+      <button data-v="iso">3D</button><button data-v="top" data-en="Top">위</button><button data-v="side" data-en="Side">옆</button><button data-v="door" data-en="Door">문 쪽</button>
+    </div>
+    <div class="vfoot"><span data-en="Load order">적재 순서</span><input type="range" id="seq" min="0" max="0" value="0" aria-label="Load order"><span id="seqN"></span></div>
+  </div>
+  <div class="pick" id="pick"></div>
+  <div class="legend" id="legend"></div>
+  <div id="detail"></div>
+</section>
+</div>
+<footer data-en="The back wall is on the left and the door on the right. Everything is calculated in this browser and inputs are saved only on this device. Before loading, also check carton strength, centre of gravity and carrier rules.">안쪽은 뒤쪽 벽(왼쪽), 문은 오른쪽입니다. 계산은 이 브라우저 안에서만 이뤄지고 입력값은 이 기기에만 저장됩니다. 실제 적재 전 카톤 강도, 무게 중심, 선사 규정을 함께 확인하세요.</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const LP = (() => {
+  const CAP_OPS = 3e7;
+
+  function raster(dims, max) {
+    max = Math.max(0, Math.floor(max));
+    const s = new Uint8Array(max + 1); s[0] = 1;
+    const ds = [...new Set(dims.filter(d => d > 0 && d <= max))];
+    for (let v = 0; v <= max; v++) if (s[v]) for (const d of ds) { const t = v + d; if (t <= max) s[t] = 1; }
+    const r = []; for (let v = 0; v <= max; v++) if (s[v]) r.push(v);
+    return r;
+  }
+  function idxMap(r, max) {
+    const m = new Int32Array(max + 1); let j = 0;
+    for (let v = 0; v <= max; v++) { while (j + 1 < r.length && r[j + 1] <= v) j++; m[v] = j; }
+    return m;
+  }
+
+  // Rectangles a x b (rotatable) on an X x Y floor. Gives counts and layouts for strips xs[i] x Y.
+  function floor2D(X, Y, a, b) {
+    X = Math.floor(X); Y = Math.floor(Y);
+    const rx = raster([a, b], X), ry = raster([a, b], Y);
+    const nx = rx.length, ny = ry.length;
+    const RX = idxMap(rx, X), RY = idxMap(ry, Y);
+    const kTop = RY[Y];
+    if (nx * ny * (nx + ny) / 2 <= CAP_OPS) {
+      const f = new Int32Array(nx * ny), ch = new Int32Array(nx * ny);
+      for (let i = 0; i < nx; i++) {
+        const x = rx[i];
+        for (let k = 0; k < ny; k++) {
+          const y = ry[k];
+          const n1 = Math.floor(x / a) * Math.floor(y / b), n2 = Math.floor(x / b) * Math.floor(y / a);
+          let best = n1, c = 0; if (n2 > best) { best = n2; c = 1; }
+          const ub = Math.floor(x * y / (a * b));
+          if (best < ub) {
+            for (let i2 = 1; i2 < i && rx[i2] * 2 <= x; i2++) {
+              const v = f[i2 * ny + k] + f[RX[x - rx[i2]] * ny + k];
+              if (v > best) { best = v; c = 2 + 2 * i2; if (best === ub) break; }
+            }
+            if (best < ub) for (let k2 = 1; k2 < k && ry[k2] * 2 <= y; k2++) {
+              const v = f[i * ny + k2] + f[i * ny + RY[y - ry[k2]]];
+              if (v > best) { best = v; c = 3 + 2 * k2; if (best === ub) break; }
+            }
+          }
+          f[i * ny + k] = best; ch[i * ny + k] = c;
+        }
+      }
+      const rec = (i, k, x0, y0, out) => {
+        const c = ch[i * ny + k], x = rx[i], y = ry[k];
+        if (c < 2) {
+          const w = c ? b : a, h = c ? a : b, mx = Math.floor(x / w), my = Math.floor(y / h);
+          for (let p = 0; p < mx; p++) for (let q = 0; q < my; q++) out.push({ x: x0 + p * w, y: y0 + q * h, w, h, r: c });
+        } else if (c % 2 === 0) {
+          const i2 = (c - 2) / 2; rec(i2, k, x0, y0, out); rec(RX[x - rx[i2]], k, x0 + rx[i2], y0, out);
+        } else {
+          const k2 = (c - 3) / 2; rec(i, k2, x0, y0, out); rec(i, RY[y - ry[k2]], x0, y0 + ry[k2], out);
+        }
+      };
+      return { xs: rx, RX, cnt: i => f[i * ny + kTop], rects: i => { const o = []; rec(i, kTop, 0, 0, o); return o; } };
+    }
+    // Fallback for very small boxes: strips across the width, each strip one orientation.
+    const ca = Math.floor(Y / b), cb = Math.floor(Y / a);
+    const g = new Int32Array(nx), gc = new Int8Array(nx);
+    for (let i = 1; i < nx; i++) {
+      const x = rx[i]; let best = g[i - 1], c = -1;
+      if (x >= a) { const v = g[RX[x - a]] + ca; if (v > best) { best = v; c = 0; } }
+      if (x >= b) { const v = g[RX[x - b]] + cb; if (v > best) { best = v; c = 1; } }
+      g[i] = best; gc[i] = c;
+    }
+    const rects = i => {
+      const o = []; let x = rx[i], j = i; const strips = [];
+      while (j > 0) { const c = gc[j]; if (c < 0) { j--; continue; } const d = c ? b : a; strips.push(c); j = RX[rx[j] - d]; }
+      let x0 = 0;
+      for (const c of strips) { const w = c ? b : a, h = c ? a : b, my = Math.floor(Y / h); for (let q = 0; q < my; q++) o.push({ x: x0, y: q * h, w, h, r: c }); x0 += w; }
+      return o;
+    };
+    return { xs: rx, RX, cnt: i => g[i], rects };
+  }
+
+  // Identical boxes into a box-shaped space. C: {L,W,H,maxKg}; bx: {l,w,h,kg}; opt: {upright, limit}
+  function packHomog(C, bx, opt = {}) {
+    const L = Math.floor(C.L), W = Math.floor(C.W), H = Math.floor(C.H);
+    const l = Math.ceil(bx.l), w = Math.ceil(bx.w), h = Math.ceil(bx.h);
+    const empty = { boxes: [], count: 0, possible: 0, segs: [], weightLimited: false };
+    if (!(l > 0 && w > 0 && h > 0 && L > 0 && W > 0 && H > 0)) return empty;
+    let cand = [{ v: h, a: l, b: w, o: 0 }];
+    if (!opt.upright) cand.push({ v: w, a: l, b: h, o: 1 }, { v: l, a: w, b: h, o: 2 });
+    const seen = new Set(), verts = [];
+    for (const c of cand) {
+      const key = c.v + ':' + Math.min(c.a, c.b) + ':' + Math.max(c.a, c.b);
+      if (seen.has(key) || c.v > H) continue;
+      if (!((c.a <= L && c.b <= W) || (c.b <= L && c.a <= W))) continue;
+      seen.add(key); verts.push(c);
+    }
+    if (!verts.length) return empty;
+    for (const v of verts) v.F = floor2D(L, W, v.a, v.b);
+    let S = raster(opt.upright ? [l, w] : [l, w, h], L);
+    const mixing = S.length <= 2500;
+    if (!mixing) S = [0, L];
+    const nS = S.length, RS = idxMap(S, L);
+    const segV = new Int32Array(nS), segC = new Array(nS);
+    for (let t = 1; t < nS; t++) {
+      const s = S[t]; let best = 0, bc = null;
+      const cs = verts.map(v => v.F.cnt(v.F.RX[s]));
+      for (let p = 0; p < verts.length; p++) for (let q = 0; q < verts.length; q++) {
+        const vp = verts[p].v, vq = verts[q].v;
+        for (let n1 = Math.floor(H / vp); n1 >= 0; n1--) {
+          const n2 = p === q ? 0 : Math.floor((H - n1 * vp) / vq);
+          const val = n1 * cs[p] + n2 * cs[q];
+          if (val > best) { best = val; bc = { p, n1, q, n2 }; }
+          if (p === q) break;
+        }
+      }
+      segV[t] = best; segC[t] = bc;
+    }
+    const best = new Int32Array(nS), from = new Int32Array(nS).fill(-1);
+    for (let j = 1; j < nS; j++) {
+      let bv = best[j - 1], bf = -1;
+      for (let t = 1; t <= j; t++) {
+        const v = best[RS[S[j] - S[t]]] + segV[t];
+        if (v > bv) { bv = v; bf = t; }
+      }
+      best[j] = bv; from[j] = bf;
+    }
+    const segs = []; let j = nS - 1;
+    while (j > 0) { const t = from[j]; if (t < 0) { j--; continue; } segs.push({ len: S[t], c: segC[t] }); j = RS[S[j] - S[t]]; }
+    segs.sort((A, B) => B.len - A.len);
+    let boxes = [], x0 = 0;
+    const outSegs = [];
+    for (const sg of segs) {
+      const { p, n1, q, n2 } = sg.c; let z = 0;
+      const layers = [];
+      for (const [vi, n] of [[p, n1], [q, n2]]) {
+        if (!n) continue;
+        const V = verts[vi], i = V.F.RX[sg.len], rs = V.F.rects(i);
+        layers.push({ o: V.o, n, per: rs.length, vh: V.v, rects: rs });
+        for (let k = 0; k < n; k++) {
+          for (const r of rs) boxes.push({ x: x0 + r.x, y: r.y, z, dx: r.w, dy: r.h, dz: V.v, g: V.o * 2 + r.r });
+          z += V.v;
+        }
+      }
+      outSegs.push({ x0, len: sg.len, layers, count: layers.reduce((s, a) => s + a.n * a.per, 0) });
+      x0 += sg.len;
+    }
+    boxes.sort((A, B) => A.x - B.x || A.z - B.z || A.y - B.y);
+    const possible = boxes.length;
+    let cap = possible, weightLimited = false;
+    if (bx.kg > 0 && C.maxKg > 0) { const m = Math.floor(C.maxKg / bx.kg + 1e-9); if (m < cap) { cap = m; weightLimited = true; } }
+    if (opt.limit != null && opt.limit < cap) { cap = opt.limit; weightLimited = false; }
+    boxes = boxes.slice(0, cap);
+    return { boxes, count: boxes.length, possible, segs: outSegs, weightLimited, usedL: x0 };
+  }
+
+  // Several carton types with quantities, block-building heuristic. Fills as many containers as needed.
+  function packMixed(C, items, opt = {}) {
+    const L = Math.floor(C.L), W = Math.floor(C.W), H = Math.floor(C.H);
+    const its = items.map((it, idx) => ({ ...it, idx, l: Math.ceil(it.l), w: Math.ceil(it.w), h: Math.ceil(it.h), rem: Math.max(0, Math.floor(it.qty || 0)) }))
+      .filter(it => it.l > 0 && it.w > 0 && it.h > 0);
+    const orientsOf = it => {
+      const o = [[it.l, it.w, it.h], [it.w, it.l, it.h]];
+      if (!it.upright) o.push([it.l, it.h, it.w], [it.h, it.l, it.w], [it.w, it.h, it.l], [it.h, it.w, it.l]);
+      const s = new Set(); return o.filter(d => { const k = d.join(); if (s.has(k)) return false; s.add(k); return true; });
+    };
+    for (const it of its) {
+      it.vv = it.v || it.l * it.w * it.h;
+      it.or = orientsOf(it);
+      it.fits = it.or.some(d => d[0] <= L && d[1] <= W && d[2] <= H) && !(C.maxKg > 0 && it.kg > C.maxKg);
+      if (!it.fits) it.unfit = it.rem;
+    }
+    const order = [...its].filter(it => it.fits);
+    if (opt.order !== 'input') order.sort((A, B) => B.l * B.w * B.h - A.l * A.w * A.h);
+    const minDim = () => { let m = Infinity; for (const it of order) if (it.rem > 0) m = Math.min(m, it.l, it.w, it.h); return m; };
+    const conts = [];
+    const maxC = opt.maxContainers || 60;
+    while (order.some(it => it.rem > 0) && conts.length < maxC) {
+      const boxes = [], blocks = []; let kg = 0, vol = 0;
+      let spaces = [{ x: 0, y: 0, z: 0, L, W, H }];
+      while (spaces.length) {
+        spaces.sort((A, B) => A.x - B.x || A.z - B.z || A.y - B.y);
+        const s = spaces.shift();
+        let pick = null;
+        for (const it of order) {
+          if (it.rem <= 0) continue;
+          const kgLeft = C.maxKg > 0 ? C.maxKg - kg : Infinity;
+          if (it.kg > 0 && kgLeft < it.kg) continue;
+          if (C.maxVol > 0 && C.maxVol - vol < it.vv) continue;
+          let bestO = null;
+          for (const d of it.or) {
+            const nx = Math.floor(s.L / d[0]), ny = Math.floor(s.W / d[1]), nz = Math.floor(s.H / d[2]);
+            if (!nx || !ny || !nz) continue;
+            const face = (ny * d[1] * nz * d[2]) / (s.W * s.H);
+            const sc = face - d[0] / L * 0.01;
+            if (!bestO || sc > bestO.sc) bestO = { d, nx, ny, nz, sc };
+          }
+          if (bestO) { pick = { it, ...bestO }; break; }
+        }
+        if (!pick) continue;
+        const { it, d, nx, ny, nz } = pick;
+        let n = it.rem;
+        if (it.kg > 0 && C.maxKg > 0) n = Math.min(n, Math.floor((C.maxKg - kg) / it.kg + 1e-9));
+        if (C.maxVol > 0) n = Math.min(n, Math.floor((C.maxVol - vol) / it.vv + 1e-9));
+        const c = ny * nz; let bxn, byn, bzn;
+        if (n >= c) { bxn = Math.min(nx, Math.floor(n / c)); byn = ny; bzn = nz; }
+        else if (n >= nz) { bxn = 1; byn = Math.floor(n / nz); bzn = nz; }
+        else { bxn = 1; byn = 1; bzn = n; }
+        const BX = bxn * d[0], BY = byn * d[1], BZ = bzn * d[2];
+        const start = boxes.length;
+        for (let i = 0; i < bxn; i++) for (let k = 0; k < bzn; k++) for (let j = 0; j < byn; j++)
+          boxes.push({ x: s.x + i * d[0], y: s.y + j * d[1], z: s.z + k * d[2], dx: d[0], dy: d[1], dz: d[2], g: it.idx });
+        const cnt = boxes.length - start;
+        it.rem -= cnt; kg += cnt * (it.kg || 0); vol += cnt * it.vv;
+        blocks.push({ idx: it.idx, name: it.name, n: cnt, nx: bxn, ny: byn, nz: bzn, d, x: s.x, y: s.y, z: s.z });
+        const md = minDim();
+        const top = { x: s.x, y: s.y, z: s.z + BZ, L: BX, W: BY, H: s.H - BZ };
+        if (s.W - BY >= md) {
+          spaces.push(top, { x: s.x, y: s.y + BY, z: s.z, L: s.L, W: s.W - BY, H: s.H }, { x: s.x + BX, y: s.y, z: s.z, L: s.L - BX, W: BY, H: s.H });
+        } else {
+          spaces.push(top, { x: s.x, y: s.y + BY, z: s.z, L: BX, W: s.W - BY, H: s.H }, { x: s.x + BX, y: s.y, z: s.z, L: s.L - BX, W: s.W, H: s.H });
+        }
+        spaces = spaces.filter(p => p.L >= md && p.W >= md && p.H >= md);
+        if (!order.some(it => it.rem > 0)) break;
+      }
+      if (!boxes.length) break;
+      conts.push({ boxes, blocks, kg, vol });
+    }
+    return { conts, items: its, left: its.reduce((s, it) => s + it.rem, 0) };
+  }
+
+  return { raster, floor2D, packHomog, packMixed };
+})();
+
+
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n, d = 0) => Number(n || 0).toLocaleString('ko-KR', { maximumFractionDigits: d, minimumFractionDigits: d });
+const PAL = ['#8fd3ff', '#ff5c8a', '#ffd166', '#7ee0b5', '#c3a6ff', '#ff9f6b', '#5fb3ff', '#f4f1de', '#e07be0', '#9be564', '#ffb3c6', '#4dd0c8'];
+const OPAL = ['#8fd3ff', '#ffd166', '#ff5c8a', '#ffa3c0', '#7ee0b5', '#c3a6ff'];
+const L = (ko, en) => S && S.lang === 'en' ? en : ko;
+const ON = g => L(['정방향 (높이가 위)', '옆으로 눕힘 (폭이 위)', '세워 놓음 (길이가 위)'][g], ['Upright (height up)', 'On its side (width up)', 'On its end (length up)'][g]);
+const DEF = {
+  tab: 'single', lang: 'ko', unit: 'mm', sel: '40HC', ci: 0, msel: '40HC', mci: 0,
+  conts: [
+    { id: '20GP', name: '20ft', L: 5898, W: 2352, H: 2393, kg: 28200, cbm: 26 },
+    { id: '40GP', name: '40ft', L: 12032, W: 2352, H: 2393, kg: 26700, cbm: 54 },
+    { id: '40HC', name: '40ft HC', L: 12032, W: 2352, H: 2698, kg: 26500, cbm: 64 },
+    { id: '45HC', name: '45ft HC', L: 13556, W: 2352, H: 2698, kg: 27700, cbm: 72 }
+  ],
+  margin: { l: 0, w: 0, h: 0 },
+  gap: { lw: 5, h: 10 },
+  single: { l: 590, w: 470, h: 470, kg: 12, pcs: 24, up: true, qty: 0, qtyU: 'ctn',
+    pal: { on: false, l: 1200, w: 1000, ph: 150, kg: 20, maxH: 1800, maxKg: 1000, stack: false } },
+  mix: { order: 'big', keep: true, rows: [
+    { name: 'Style A (S~M)', l: 600, w: 400, h: 300, kg: 11.5, qty: 420, up: true },
+    { name: 'Style B (L~XL)', l: 580, w: 380, h: 350, kg: 12.8, qty: 360, up: true },
+    { name: 'Style C', l: 500, w: 350, h: 250, kg: 7.2, qty: 510, up: true }] },
+  inner: { pl: 330, pw: 250, ph: 30, pkg: 0.35, cl: 600, cw: 400, ch: 300, t: 5, maxKg: 20, tare: 0.9, up: false },
+  pal: { pl: 1200, pw: 800, ph: 144, maxH: 2200, kg: 25, maxPkg: 0, maxCkg: 15, mixed: true, split: true, small: true, keep: true, portSep: true, defKg: 8, order: 'input', sel: '40HC', ci: 0,
+    cap: { '20GP': 11, '40GP': 23, '40HC': 23, '45HC': 25 },
+    rows: [
+      { name: 'MINI CESTA SOLAPA / ROSA', l: 600, w: 400, h: 330, kg: 6, qty: 32, pcs: 16, grp: 'INV-001' },
+      { name: 'MINI CESTA SOLAPA / NEGRO', l: 600, w: 400, h: 330, kg: 6, qty: 32, pcs: 16, grp: 'INV-001' },
+      { name: 'MINI CESTA SOLAPA / BEIGE', l: 600, w: 400, h: 330, kg: 6, qty: 32, pcs: 16, grp: 'INV-001' },
+      { name: 'BOWLING M. / NEGRO', l: 600, w: 400, h: 400, kg: 9, qty: 500, pcs: 4, grp: 'INV-002' },
+      { name: 'BILLETERA S.', l: 400, w: 400, h: 230, kg: 7, qty: 90, pcs: 44, grp: 'INV-002' }] }
+};
+let S;
+try { S = JSON.parse(localStorage.getItem('lp-planner-v1')); } catch (e) { S = null; }
+if (!S || !S.single || !S.mix || !S.inner || !S.conts) S = JSON.parse(JSON.stringify(DEF));
+if (!S.lang) S.lang = 'ko';
+if (!S.pal) S.pal = JSON.parse(JSON.stringify(DEF.pal));
+S.single.pal.on = false;
+if (!S.gap) S.gap = { lw: 5, h: 10 };
+for (const c of S.conts) if (c.cbm == null) { const d = DEF.conts.find(x => x.id === c.id); c.cbm = d ? d.cbm : 0; }
+if (S.pal.split == null) S.pal.split = true;
+if (S.pal.small == null) S.pal.small = true;
+if (S.pal.keep == null) S.pal.keep = true;
+if (S.mix.keep == null) S.mix.keep = true;
+if (S.pal.portSep == null) S.pal.portSep = true;
+if (S.pal.defKg == null) S.pal.defKg = 8;
+const save = () => { try { localStorage.setItem('lp-planner-v1', JSON.stringify(S)); } catch (e) {} };
+
+const UF = { mm: 1, cm: 10, in: 25.4 };
+const toU = mm => { const v = mm / UF[S.unit]; return S.unit === 'mm' ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100; };
+const getP = p => p.split('.').reduce((o, k) => o?.[k], S);
+const setP = (p, v) => { const ks = p.split('.'), last = ks.pop(); const o = ks.reduce((o, k) => o[k], S); o[last] = v; };
+const U = () => S.unit === 'in' ? 'inch' : S.unit;
+
+// ---------- inputs ----------
+const fld = (k, lab, kind = 'len', step) => {
+  const v = getP(k), val = kind === 'len' ? toU(v) : v;
+  return `<label>${lab}${kind === 'len' ? ` (${U()})` : ''}<input type="number" inputmode="decimal" min="0" step="${step || 'any'}" data-k="${k}" data-u="${kind}" value="${esc(val)}"></label>`;
+};
+const chk = (k, lab) => `<label class="chk"><input type="checkbox" data-k="${k}" data-u="bool" ${getP(k) ? 'checked' : ''}>${lab}</label>`;
+
+function applyLang() {
+  document.documentElement.lang = S.lang === 'en' ? 'en' : 'ko';
+  document.title = L('컨테이너 적재 플래너', 'Container load planner');
+  for (const el of document.querySelectorAll('[data-en]')) { if (el.dataset.ko == null) el.dataset.ko = el.textContent; el.textContent = S.lang === 'en' ? el.dataset.en : el.dataset.ko; }
+  document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === (S.lang || 'ko')));
+}
+function renderInputs() {
+  applyLang();
+  const s = S.single, p = s.pal;
+  $('#in-single').innerHTML = `
+    <h3>${L('카톤 (외경)', 'Carton (outside)')}</h3>
+    <div class="row">${fld('single.l', L('길이', 'Length'))}${fld('single.w', L('폭', 'Width'))}${fld('single.h', L('높이', 'Height'))}</div>
+    <div class="row2" style="margin-top:8px">${fld('single.kg', L('카톤 총중량 kg', 'Carton gross kg'), 'num')}${fld('single.pcs', L('카톤당 수량 pcs', 'Pcs per carton'), 'num', 1)}</div>
+    <label style="margin-top:8px">${L('적재 방향', 'Orientation')}<select data-k="single.up" data-u="boolsel"><option value="1" ${s.up ? 'selected' : ''}>${L('위쪽 고정 (This side up)', 'This side up only')}</option><option value="0" ${!s.up ? 'selected' : ''}>${L('눕히거나 세워도 됨', 'Any side may face up')}</option></select></label>
+    <h3>${L('주문 수량 (선택)', 'Order quantity (optional)')}</h3>
+    <div class="row2">${fld('single.qty', L('수량', 'Quantity'), 'num', 1)}<label>${L('단위', 'Unit')}<select data-k="single.qtyU" data-u="str"><option value="ctn" ${s.qtyU === 'ctn' ? 'selected' : ''}>${L('카톤 (ctn)', 'Cartons (ctn)')}</option><option value="pcs" ${s.qtyU === 'pcs' ? 'selected' : ''}>${L('제품 (pcs)', 'Pieces (pcs)')}</option></select></label></div>
+    <p class="hint">${L('넣으면 컨테이너가 몇 대 필요한지, 마지막 컨테이너에 몇 박스가 실리는지 보여 줍니다.', 'Shows how many containers you need and how many cartons go in the last one.')}</p>
+    <h3>${L('카톤 간격 (실제 적재 여유)', 'Gap between cartons (real loading)')}</h3>
+    <div class="row2">${fld('gap.lw', L('길이·폭에 더함', 'Added to L and W'))}${fld('gap.h', L('높이에 더함', 'Added to H'))}</div>
+    <p class="hint">${L('계산할 때 카톤 크기에 이 간격을 더하고, 컨테이너별 실제 최대 CBM(20ft 26, 40ft 54, 40HC 64, 45HC 72)을 넘지 않게 싣습니다. CBM은 원래 카톤 크기로 계산합니다.', 'Each carton is planned with this gap added, and loading stops at the real max CBM per container (20ft 26, 40ft 54, 40HC 64, 45HC 72). CBM is reported on the real carton size.')}</p>`;
+  const m = S.mix;
+  $('#in-mix').innerHTML = `
+    <h3>${L('카톤 목록', 'Carton list')}</h3>
+    <div class="scroll"><table class="mix"><thead><tr><th></th><th>${L('품명', 'Item')}</th><th>${L('길이', 'L')}</th><th>${L('폭', 'W')}</th><th>${L('높이', 'H')}</th><th>kg</th><th>ctn</th><th>${L('↑고정', '↑up')}</th><th></th></tr></thead><tbody>
+    ${m.rows.map((r, i) => `<tr><td><span class="dot" style="background:${PAL[i % PAL.length]}"></span></td>
+      <td><input data-k="mix.rows.${i}.name" data-u="str" value="${esc(r.name)}" style="min-width:90px"></td>
+      ${['l', 'w', 'h'].map(k => `<td><input type="number" inputmode="decimal" min="0" step="any" data-k="mix.rows.${i}.${k}" data-u="len" value="${toU(r[k])}" style="min-width:58px"></td>`).join('')}
+      <td><input type="number" inputmode="decimal" min="0" step="any" data-k="mix.rows.${i}.kg" data-u="num" value="${esc(r.kg)}" style="min-width:52px"></td>
+      <td><input type="number" inputmode="numeric" min="0" step="1" data-k="mix.rows.${i}.qty" data-u="num" value="${esc(r.qty)}" style="min-width:56px"></td>
+      <td><input type="checkbox" data-k="mix.rows.${i}.up" data-u="bool" ${r.up ? 'checked' : ''} aria-label="This side up"></td>
+      <td><button class="x" data-del="${i}" aria-label="Delete">×</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="hint">${L(`길이·폭·높이는 ${U()}, ↑고정은 This side up 입니다.`, `L, W, H in ${U()}. ↑up means this side up.`)}</p>
+    <div class="btns"><button class="btn" id="addRow">${L('+ 행 추가', '+ Add row')}</button><button class="btn" id="pasteT">${L('엑셀에서 붙여넣기', 'Paste from Excel')}</button><button class="btn" id="clearRows">${L('모두 지우기', 'Clear all')}</button></div>
+    <div id="pasteBox" hidden style="margin-top:10px">
+      <textarea id="pasteTxt" rows="5" placeholder="${L('품명, 길이, 폭, 높이, kg, 수량 순서로 엑셀에서 복사한 행을 붙여넣으세요', 'Paste rows copied from Excel: item, L, W, H, kg, qty')}"></textarea>
+      <div class="btns"><button class="btn pri" id="pasteGo">${L('목록에 추가', 'Add to list')}</button><button class="btn" id="pasteRep">${L('목록 바꾸기', 'Replace list')}</button></div>
+      <p class="hint">${L(`열 순서: 품명, 길이, 폭, 높이, 중량(kg), 수량(ctn). 길이 단위는 위에서 고른 ${U()} 입니다.`, `Column order: item, length, width, height, weight (kg), quantity (ctn). Lengths in ${U()}, as chosen above.`)}</p>
+    </div>
+    <h3>${L('적재 순서', 'Load order')}</h3>
+    <select data-k="mix.order" data-u="str"><option value="big" ${m.order === 'big' ? 'selected' : ''}>${L('큰 카톤 먼저 (공간 효율 우선)', 'Largest cartons first (best fill)')}</option><option value="input" ${m.order === 'input' ? 'selected' : ''}>${L('목록 순서대로 (안쪽부터)', 'In list order (from the back)')}</option></select>
+    ${chk('mix.keep', L('같은 품번(SKU)은 한 컨테이너에 모으기', 'Keep each SKU in one container'))}
+    <h3>${L('카톤 간격 (실제 적재 여유)', 'Gap between cartons (real loading)')}</h3>
+    <div class="row2">${fld('gap.lw', L('길이·폭에 더함', 'Added to L and W'))}${fld('gap.h', L('높이에 더함', 'Added to H'))}</div>
+    <p class="hint">${L('계산할 때 카톤 크기에 이 간격을 더하고, 컨테이너별 실제 최대 CBM(20ft 26, 40ft 54, 40HC 64, 45HC 72)을 넘지 않게 싣습니다. CBM은 원래 카톤 크기로 계산합니다.', 'Each carton is planned with this gap added, and loading stops at the real max CBM per container (20ft 26, 40ft 54, 40HC 64, 45HC 72). CBM is reported on the real carton size.')}</p>`;
+  const n = S.inner;
+  $('#in-inner').innerHTML = `
+    <h3>${L('제품 · 이너 팩 (폴리백 포함)', 'Product · inner pack (in polybag)')}</h3>
+    <div class="row">${fld('inner.pl', L('길이', 'Length'))}${fld('inner.pw', L('폭', 'Width'))}${fld('inner.ph', L('높이', 'Height'))}</div>
+    <div class="row2" style="margin-top:8px">${fld('inner.pkg', L('1개 무게 kg', 'Weight each kg'), 'num')}</div>
+    <h3>${L('카톤 (외경)', 'Carton (outside)')}</h3>
+    <div class="row">${fld('inner.cl', L('길이', 'Length'))}${fld('inner.cw', L('폭', 'Width'))}${fld('inner.ch', L('높이', 'Height'))}</div>
+    <div class="row" style="margin-top:8px">${fld('inner.t', L('골판지 두께', 'Board thickness'), 'len')}${fld('inner.tare', L('빈 카톤 kg', 'Empty carton kg'), 'num')}${fld('inner.maxKg', L('최대 kg', 'Max kg'), 'num')}</div>
+    <label style="margin-top:8px">${L('넣는 방향', 'Orientation')}<select data-k="inner.up" data-u="boolsel"><option value="1" ${n.up ? 'selected' : ''}>${L('눕혀서만 (높이가 위)', 'Flat only (height up)')}</option><option value="0" ${!n.up ? 'selected' : ''}>${L('세워도 됨', 'May stand on edge')}</option></select></label>
+    <p class="hint">${L('카톤 안쪽 치수 = 외경 − 두께 × 2 로 계산합니다.', 'Inside size = outside − 2 × thickness.')}</p>
+    <div class="btns"><button class="btn pri" id="toSingle">${L('이 카톤으로 컨테이너 계산 →', 'Plan a container with this carton →')}</button></div>`;
+  const P = S.pal;
+  $('#in-pal').innerHTML = `
+    <h3>${L('팔렛 규격', 'Pallet')}</h3>
+    <label>${L('규격', 'Size')}<select id="palPreset2"><option value="">${L('직접 입력', 'Custom')}</option><option value="1200x800x144">Euro / EPAL 1200 × 800 × 144</option><option value="1200x1000x150">1200 × 1000</option><option value="1100x1100x150">1100 × 1100 (T11)</option><option value="1219x1016x140">48 × 40 in (GMA)</option></select></label>
+    <div class="row" style="margin-top:8px">${fld('pal.pl', L('길이', 'Length'))}${fld('pal.pw', L('폭', 'Width'))}${fld('pal.ph', L('팔렛 높이', 'Pallet height'))}</div>
+    <div class="row" style="margin-top:8px"><label>${L('최대 높이(팔렛 포함)', 'Max height incl. pallet')}<select id="palH"><option value="2200" ${P.maxH == 2200 ? 'selected' : ''}>2.20 m (${L('해상', 'sea')})</option><option value="1800" ${P.maxH == 1800 ? 'selected' : ''}>1.80 m (${L('항공·트럭', 'air · truck')})</option><option value="" ${P.maxH != 2200 && P.maxH != 1800 ? 'selected' : ''}>${L('직접 입력', 'Custom')}</option></select></label>${fld('pal.maxH', L('높이 값', 'Height'))}${fld('pal.kg', L('빈 팔렛 kg', 'Pallet kg'), 'num')}</div>
+    <div class="row2" style="margin-top:8px">${fld('pal.maxCkg', L('카톤 최대 kg', 'Max kg per carton'), 'num')}${fld('pal.maxPkg', L('팔렛 최대 kg (0 = 제한 없음)', 'Max kg per pallet (0 = none)'), 'num')}</div>
+    <div class="row2" style="margin-top:8px">${fld('pal.defKg', L('kg 비었을 때 카톤 kg', 'Carton kg when blank'), 'num')}</div>
+    ${chk('pal.mixed', L('꼭 필요할 때만 남는 카톤을 한 팔렛에 섞기 (같은 스타일 먼저, MIXED 스티커)', 'Mix leftovers on one pallet only when needed (same style first, MIXED sticker)'))}
+    ${chk('pal.split', L('PO/INV별로 컨테이너 나누기', 'Separate containers per PO/INV'))}
+    ${chk('pal.keep', L('같은 품번(SKU)은 한 컨테이너에 모으기', 'Keep each SKU in one container'))}
+    ${chk('pal.portSep', L('PORT(JTSA, MM 등)별로 컨테이너 따로 (줄일 수 있을 때만 섞기)', 'Separate containers per PORT (JTSA, MM …), mix only to save a container'))}
+    ${chk('pal.small', L('남는 팔렛이 적으면 20ft로', 'Use a 20ft for a small remainder'))}
+    <h3>${L('컨테이너당 팔렛 수 (회사 기준)', 'Pallets per container (your standard)')}</h3>
+    <div class="row">${S.conts.map(c => `<label>${esc(c.name)}<input type="number" min="0" step="1" data-k="pal.cap.${c.id}" data-u="num" value="${esc(P.cap[c.id] ?? '')}"></label>`).join('')}</div>
+    <p class="hint">${L('엑셀 템플릿 기준 20ft 11개, 40ft·40HC 23개입니다. 바닥에 기하학적으로 들어가는 최대 수는 오른쪽 카드에 함께 보여 줍니다.', 'Your template uses 11 for 20ft and 23 for 40ft and 40HC. The geometric floor maximum is shown on each card.')}</p>
+    <h3>${L('카톤 목록', 'Carton list')}</h3>
+    <div class="scroll"><table class="mix"><thead><tr><th></th><th>${L('품명', 'Item')}</th><th>${L('길이', 'L')}</th><th>${L('폭', 'W')}</th><th>${L('높이', 'H')}</th><th>kg</th><th>ctn</th><th>pcs/ctn</th><th>PO/INV</th><th>PORT</th><th></th></tr></thead><tbody>
+    ${P.rows.map((r, i) => `<tr><td><span class="dot" style="background:${PAL[i % PAL.length]}"></span></td>
+      <td><input data-k="pal.rows.${i}.name" data-u="str" value="${esc(r.name)}" style="min-width:90px"></td>
+      ${['l', 'w', 'h'].map(k => `<td><input type="number" inputmode="decimal" min="0" step="any" data-k="pal.rows.${i}.${k}" data-u="len" value="${toU(r[k])}" style="min-width:56px"></td>`).join('')}
+      <td><input type="number" inputmode="decimal" min="0" step="any" data-k="pal.rows.${i}.kg" data-u="num" value="${esc(r.kg)}" style="min-width:50px"></td>
+      <td><input type="number" inputmode="numeric" min="0" step="1" data-k="pal.rows.${i}.qty" data-u="num" value="${esc(r.qty)}" style="min-width:54px"></td>
+      <td><input type="number" inputmode="numeric" min="0" step="1" data-k="pal.rows.${i}.pcs" data-u="num" value="${esc(r.pcs ?? '')}" style="min-width:50px"></td>
+      <td><input data-k="pal.rows.${i}.grp" data-u="str" value="${esc(r.grp ?? '')}" style="min-width:80px"></td>
+      <td><input data-k="pal.rows.${i}.port" data-u="str" value="${esc(r.port ?? '')}" style="min-width:52px"></td>
+      <td><button class="x" data-pdel="${i}" aria-label="Delete">×</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="hint">${L(`길이·폭·높이는 ${U()} 입니다. 카톤은 팔렛 밖으로 튀어나오지 않게 세운 방향 그대로 쌓습니다.`, `L, W, H in ${U()}. Cartons stay upright and never overhang the pallet.`)}</p>
+    <div class="btns"><button class="btn" id="paddRow">${L('+ 행 추가', '+ Add row')}</button><button class="btn" id="ppasteT">${L('엑셀에서 붙여넣기', 'Paste from Excel')}</button><button class="btn" id="pclear">${L('모두 지우기', 'Clear all')}</button></div>
+    <div id="ppasteBox" hidden style="margin-top:10px">
+      <textarea id="ppasteTxt" rows="5" placeholder="${L('로딩 플랜 엑셀을 제목 줄까지 그대로 복사해 붙여넣으세요 (STYLE NAME, COLOR, PORT, CTN Q\'TY, L, W, H, INV# …)', 'Paste your loading plan sheet including the header row (STYLE NAME, COLOR, PORT, CTN Q\'TY, L, W, H, INV# …)')}"></textarea>
+      <div class="btns"><button class="btn pri" id="ppasteGo">${L('목록에 추가', 'Add to list')}</button><button class="btn" id="ppasteRep">${L('목록 바꾸기', 'Replace list')}</button></div>
+      <p class="hint">${L(`제목 줄이 있으면 열 이름으로 읽습니다 (L·W·H는 cm, INV#로 컨테이너를 나누고 PORT로 지역을 구분). 엑셀 다운로드 때 원래 열을 그대로 씁니다. 제목 줄이 없으면 품명, 길이, 폭, 높이, kg, ctn, pcs/ctn, PO/INV, PORT 순서이고 길이 단위는 ${U()} 입니다.`, `With a header row, columns are read by name (L, W, H in cm, containers split per INV#, PORT for the region) and kept for the Excel download. Without one, the order is item, L, W, H, kg, ctn, pcs/ctn, PO/INV, PORT in ${U()}.`)}</p>
+    </div>`;
+  { const sel = $('#palPreset2'), k = `${P.pl}x${P.pw}x${P.ph}`; if ([...sel.options].some(o => o.value === k)) sel.value = k; }
+  const c = S.conts;
+  $('#contEdit').innerHTML = `<table class="ctab"><tr><th></th><th>${L('길이', 'L')}</th><th>${L('폭', 'W')}</th><th>${L('높이', 'H')}</th><th>kg</th><th>${L('최대 CBM', 'Max CBM')}</th></tr>
+    ${c.map((x, i) => `<tr><td>${esc(x.name)}</td>${['L', 'W', 'H', 'kg', 'cbm'].map(k => `<td><input type="number" min="0" step="any" data-k="conts.${i}.${k}" data-u="num" value="${esc(x[k])}"></td>`).join('')}</tr>`).join('')}
+    <tr><td>${L('여유', 'Clear.')}</td>${['l', 'w', 'h'].map(k => `<td><input type="number" min="0" step="any" data-k="margin.${k}" data-u="num" value="${esc(S.margin[k])}"></td>`).join('')}<td></td><td></td></tr></table>
+    <div class="btns"><button class="btn" id="resetC">${L('기본값으로', 'Reset')}</button></div>`;
+  $('#unit').value = S.unit;
+  for (const t of ['single', 'mix', 'inner', 'pal']) $('#in-' + t).hidden = S.tab !== t;
+  document.body.classList.toggle('wide', S.tab === 'mix' || S.tab === 'pal');
+  $('#subnav').hidden = S.tab === 'pal';
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.mode === 'pallet') === (S.tab === 'pal')));
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
+}
+
+// ---------- 3D viewer ----------
+const View = (() => {
+  const cv = $('#cv');
+  let ok = typeof THREE !== 'undefined', R, scene, cam, grp, mesh, lines, th = 0.75, ph = 1.0, rad = 15, tgt, dirty = true, total = 0;
+  if (ok) {
+    try {
+      R = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+      R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      R.setClearColor(0x0d2d4f);
+      scene = new THREE.Scene();
+      cam = new THREE.PerspectiveCamera(35, 1, 0.05, 500);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x2a4a6a, 0.85));
+      const dl = new THREE.DirectionalLight(0xffffff, 0.55); dl.position.set(4, 10, 6); scene.add(dl);
+      grp = new THREE.Group(); scene.add(grp);
+      tgt = new THREE.Vector3();
+    } catch (e) { ok = false; }
+  }
+  if (!ok) { $('#nogl').style.display = 'grid'; return { show() {}, count() {}, view() {} }; }
+  const resize = () => { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dirty = true; };
+  const ro = new ResizeObserver(resize); ro.observe(cv);
+  const place = () => { ph = Math.max(0.02, Math.min(Math.PI / 2 - 0.02, ph)); cam.position.set(tgt.x + rad * Math.sin(ph) * Math.cos(th), tgt.y + rad * Math.cos(ph), tgt.z + rad * Math.sin(ph) * Math.sin(th)); cam.lookAt(tgt); };
+  const loop = () => { if (dirty) { place(); R.render(scene, cam); dirty = false; } requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  const pts = new Map(); let last = null, pinch = 0;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = [e.clientX, e.clientY]; });
+  cv.addEventListener('pointerup', e => { pts.delete(e.pointerId); pinch = 0; last = null; });
+  cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = 0; });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch) { rad = Math.max(1, Math.min(80, rad * pinch / d)); dirty = true; }
+      pinch = d; return;
+    }
+    if (!last) return;
+    const dx = e.clientX - last[0], dy = e.clientY - last[1]; last = [e.clientX, e.clientY];
+    if (e.buttons === 2 || e.shiftKey) {
+      const k = rad / cv.clientHeight; const right = new THREE.Vector3(-Math.sin(th), 0, Math.cos(th));
+      tgt.addScaledVector(right, -dx * k); tgt.y += dy * k;
+    } else { th += dx * 0.008; ph -= dy * 0.008; }
+    dirty = true;
+  });
+  cv.addEventListener('wheel', e => { e.preventDefault(); rad = Math.max(1, Math.min(80, rad * (1 + Math.sign(e.deltaY) * 0.1))); dirty = true; }, { passive: false });
+  const disposeAll = () => { grp.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); grp.clear(); };
+  let C0 = null;
+  function show(C, boxes, colorOf) {
+    disposeAll();
+    const L = C.L / 1000, W = C.W / 1000, H = C.H / 1000;
+    const ed = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L, H, W)), new THREE.LineBasicMaterial({ color: 0x8fd3ff }));
+    ed.position.set(L / 2, H / 2, W / 2); grp.add(ed);
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(L, W), new THREE.MeshLambertMaterial({ color: 0x1d4a78, side: THREE.DoubleSide }));
+    fl.rotation.x = -Math.PI / 2; fl.position.set(L / 2, -0.002, W / 2); grp.add(fl);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshLambertMaterial({ color: 0x1d4a78, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+    back.rotation.y = Math.PI / 2; back.position.set(-0.002, H / 2, W / 2); grp.add(back);
+    const door = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(W, H)), new THREE.LineBasicMaterial({ color: 0xff5c8a }));
+    door.rotation.y = Math.PI / 2; door.position.set(L + 0.004, H / 2, W / 2); grp.add(door);
+    const n = Math.min(boxes.length, 60000); total = n;
+    if (n) {
+      mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color();
+      const doEdges = n <= 12000, pos = doEdges ? new Float32Array(n * 72) : null;
+      for (let i = 0; i < n; i++) {
+        const b = boxes[i], g = 0.004;
+        p.set((b.x + b.dx / 2) / 1000, (b.z + b.dz / 2) / 1000, (b.y + b.dy / 2) / 1000);
+        s.set(Math.max(b.dx / 1000 - g, 0.001), Math.max(b.dz / 1000 - g, 0.001), Math.max(b.dy / 1000 - g, 0.001));
+        m.compose(p, q, s); mesh.setMatrixAt(i, m); mesh.setColorAt(i, col.set(colorOf(b)));
+        if (doEdges) {
+          const x0 = b.x / 1000 + g / 2, x1 = (b.x + b.dx) / 1000 - g / 2, y0 = b.z / 1000 + g / 2, y1 = (b.z + b.dz) / 1000 - g / 2, z0 = b.y / 1000 + g / 2, z1 = (b.y + b.dy) / 1000 - g / 2;
+          const e = [x0, y0, z0, x1, y0, z0, x1, y0, z0, x1, y0, z1, x1, y0, z1, x0, y0, z1, x0, y0, z1, x0, y0, z0,
+            x0, y1, z0, x1, y1, z0, x1, y1, z0, x1, y1, z1, x1, y1, z1, x0, y1, z1, x0, y1, z1, x0, y1, z0,
+            x0, y0, z0, x0, y1, z0, x1, y0, z0, x1, y1, z0, x1, y0, z1, x1, y1, z1, x0, y0, z1, x0, y1, z1];
+          pos.set(e, i * 72);
+        }
+      }
+      grp.add(mesh);
+      if (doEdges) {
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x0a2540, transparent: true, opacity: 0.55 }));
+        grp.add(lines);
+      } else lines = null;
+    } else { mesh = null; lines = null; }
+    const key = C.L + 'x' + C.W + 'x' + C.H;
+    if (C0 !== key) { C0 = key; tgt.set(L / 2, H / 2.4, W / 2); rad = Math.max(L, W * 2, H * 2) * 1.55; }
+    dirty = true;
+  }
+  function count(k) { if (mesh) mesh.count = Math.min(k, total); if (lines) lines.geometry.setDrawRange(0, Math.min(k, total) * 24); dirty = true; }
+  function view(v) {
+    if (v === 'iso') { th = 0.75; ph = 1.0; } else if (v === 'top') { th = Math.PI / 2; ph = 0.02; } else if (v === 'side') { th = Math.PI / 2; ph = Math.PI / 2 - 0.04; } else if (v === 'door') { th = 0; ph = Math.PI / 2 - 0.12; }
+    if (C0) { const [L, W, H] = C0.split('x').map(x => x / 1000); tgt.set(L / 2, H / 2.4, W / 2); rad = (v === 'door' ? Math.max(W, H) * 2.6 : Math.max(L, W * 2, H * 2) * 1.55); }
+    dirty = true;
+  }
+  return { show, count, view };
+})();
+
+// ---------- calculations ----------
+const effC = c => ({ ...c, L: c.L - (+S.margin.l || 0), W: c.W - (+S.margin.w || 0), H: c.H - (+S.margin.h || 0), maxKg: +c.kg || 0 });
+const cbm = (a, b, c) => a * b * c / 1e9;
+
+function calcSingle() {
+  const s = S.single, G = S.gap, ctn = { l: +s.l + (+G.lw || 0), w: +s.w + (+G.lw || 0), h: +s.h + (+G.h || 0), kg: +s.kg || 0 }, vol1 = cbm(s.l, s.w, s.h);
+  const need = s.qty > 0 ? (s.qtyU === 'pcs' ? Math.ceil(s.qty / Math.max(1, +s.pcs || 1)) : Math.ceil(+s.qty)) : 0;
+  let pal = null;
+  if (s.pal.on) {
+    const P = s.pal;
+    const on = LP.packHomog({ L: +P.l, W: +P.w, H: P.maxH - P.ph, maxKg: (+P.maxKg || 0) - (+P.kg || 0) }, ctn, { upright: s.up });
+    const loadH = on.boxes.reduce((m, b) => Math.max(m, b.z + b.dz), 0);
+    pal = { on, n: on.count, unit: { l: +P.l, w: +P.w, h: +P.ph + loadH, kg: on.count * ctn.kg + (+P.kg || 0) } };
+  }
+  return S.conts.map(c0 => {
+    const C = effC(c0); let r, cap, boxesFor;
+    if (!pal) {
+      r = LP.packHomog(C, ctn, { upright: s.up }); cap = r.count;
+      if (+c0.cbm > 0 && vol1 > 0) { const m = Math.floor(+c0.cbm / vol1 + 1e-9); if (m < cap) { cap = m; r.cbmLimited = true; } }
+      boxesFor = k => r.boxes.slice(0, k);
+    } else {
+      const Cu = s.pal.stack ? C : { ...C, H: Math.min(C.H, pal.unit.h) };
+      r = pal.n ? LP.packHomog(Cu, pal.unit, { upright: true }) : { boxes: [], count: 0, segs: [] };
+      cap = r.count * pal.n;
+      boxesFor = k => {
+        const out = []; let left = k;
+        for (const u of r.boxes) {
+          if (left <= 0) break;
+          const rot = pal.unit.l !== pal.unit.w && u.dx !== pal.unit.l;
+          out.push({ x: u.x, y: u.y, z: u.z, dx: u.dx, dy: u.dy, dz: +s.pal.ph, g: 'P' });
+          for (const b of pal.on.boxes.slice(0, left)) out.push(rot ? { x: u.x + b.y, y: u.y + b.x, z: u.z + +s.pal.ph + b.z, dx: b.dy, dy: b.dx, dz: b.dz, g: b.g } : { ...b, x: u.x + b.x, y: u.y + b.y, z: u.z + +s.pal.ph + b.z });
+          left -= pal.n;
+        }
+        return out;
+      };
+    }
+    const nC = need && cap ? Math.ceil(need / cap) : 0;
+    const lastN = nC ? need - (nC - 1) * cap : 0;
+    return { c: c0, C, r, cap, boxesFor, need, nC, lastN, pal };
+  });
+}
+
+function recoText(res, need) {
+  if (!need) return '';
+  const by = id => res.find(x => x.c.id === id);
+  const big = by('40HC') || res[res.length - 1], small = by('20GP');
+  if (!big || !big.cap) return '';
+  if (small && small.cap >= need) return L(`추천: <b>${esc(small.c.name)} 1대</b>로 ${fmt(need)} ctn 모두 실립니다.`, `Suggested: <b>1 × ${esc(small.c.name)}</b> holds all ${fmt(need)} ctn.`);
+  if (big.cap >= need) return L(`추천: <b>${esc(big.c.name)} 1대</b>로 ${fmt(need)} ctn 모두 실립니다.`, `Suggested: <b>1 × ${esc(big.c.name)}</b> holds all ${fmt(need)} ctn.`);
+  const k = Math.floor(need / big.cap), r = need - k * big.cap;
+  if (!r) return L(`추천: <b>${esc(big.c.name)} ${k}대</b> (꽉 채워서 ${fmt(need)} ctn).`, `Suggested: <b>${k} × ${esc(big.c.name)}</b> (full, ${fmt(need)} ctn).`);
+  if (small && r <= small.cap) return L(`추천: <b>${esc(big.c.name)} ${k}대 + ${esc(small.c.name)} 1대</b> (마지막 ${esc(small.c.name)}에 ${fmt(r)} ctn).`, `Suggested: <b>${k} × ${esc(big.c.name)} + 1 × ${esc(small.c.name)}</b> (${fmt(r)} ctn in the ${esc(small.c.name)}).`);
+  return L(`추천: <b>${esc(big.c.name)} ${k + 1}대</b> (마지막 컨테이너에 ${fmt(r)} ctn).`, `Suggested: <b>${k + 1} × ${esc(big.c.name)}</b> (${fmt(r)} ctn in the last one).`);
+}
+
+function mergeSegs(segs) {
+  const out = [];
+  for (const s of segs) {
+    const key = s.len + '|' + s.layers.map(l => l.o + ':' + l.per + ':' + l.n).join(',');
+    const p = out[out.length - 1];
+    if (p && p.key === key) { p.k++; p.count += s.count; } else out.push({ ...s, key, k: 1 });
+  }
+  return out;
+}
+
+function planSVG(C, boxes, colorOf, segs, noDoor) {
+  const W = 1000, sc = W / C.L, Hh = Math.max(40, C.W * sc);
+  const floor = boxes.filter(b => b.z === 0 || b.g === 'P');
+  let s = `<svg class="plan" viewBox="-4 -22 ${W + 30} ${Hh + 30}" role="img" aria-label="Floor plan">`;
+  s += `<rect x="0" y="0" width="${W}" height="${Hh}" fill="#0a2540" stroke="#8fd3ff" stroke-width="1.5"/>`;
+  if (!noDoor) s += `<line x1="${W + 4}" y1="0" x2="${W + 4}" y2="${Hh}" stroke="#ff5c8a" stroke-width="4"/><text x="${W + 12}" y="${Hh / 2}" fill="#ff5c8a" font-size="14" writing-mode="tb">${L('문', 'Door')}</text>`;
+  for (const b of floor) s += `<rect x="${b.x * sc}" y="${b.y * sc}" width="${b.dx * sc}" height="${b.dy * sc}" fill="${colorOf(b)}" stroke="#0a2540" stroke-width="0.8"/>`;
+  if (segs) { let x = 0; for (const g of segs) { const w = g.len * g.k * sc; s += `<text x="${x + 4}" y="-6" fill="#a9c4de" font-size="13">${g.k > 1 ? g.k + '×' : ''}${fmt(g.len)}mm</text>`; if (x) s += `<line x1="${x}" y1="-16" x2="${x}" y2="${Hh}" stroke="#ff5c8a" stroke-dasharray="4 3"/>`; x += w; } }
+  return s + '</svg>';
+}
+
+let cur = { boxes: [], C: null, colorOf: () => '#8fd3ff' };
+function setScene(C, boxes, colorOf) {
+  cur = { boxes, C, colorOf };
+  View.show(C, boxes, colorOf);
+  const sq = $('#seq'); sq.max = boxes.length; sq.value = boxes.length; $('#seqN').textContent = `${fmt(boxes.length)} / ${fmt(boxes.length)}`;
+}
+const card = (sel, attr, title, sub, big, unit, bars, extra) => `<button class="card" ${attr} aria-pressed="${sel}"><b>${title}</b><small>${sub}</small><div class="big">${big}<span>${unit}</span></div>${bars}${extra || ''}</button>`;
+const bars = (v, w) => `<div class="meta"><span>${L('CBM (실제 한도 대비)', 'CBM vs real max')}</span><span>${fmt(v, 1)}%</span></div><div class="bar"><i style="width:${Math.min(100, v)}%"></i></div><div class="meta"><span>${L('중량', 'Weight')}</span><span>${fmt(w, 1)}%</span></div><div class="bar w"><i style="width:${Math.min(100, w)}%"></i></div>`;
+
+function runSingle() {
+  const s = S.single, res = calcSingle(), vol1 = cbm(s.l, s.w, s.h);
+  const need = res[0]?.need || 0;
+  $('#reco').innerHTML = need ? `<div class="reco">${recoText(res, need) || L('카톤이 컨테이너에 들어가지 않습니다.', 'The carton does not fit in any container.')}</div>` : '';
+  $('#cards').innerHTML = res.map(x => {
+    const cv = +x.c.cbm || cbm(x.C.L, x.C.W, x.C.H), v = x.cap * vol1 / cv * 100, w = x.c.kg ? x.cap * s.kg / x.c.kg * 100 : 0;
+    const ex = (x.r.cbmLimited ? `<span class="tag">${L('실제 최대 CBM 한도', 'Real max CBM reached')}</span> ` : '') + (x.r.weightLimited ? `<span class="tag">${L('중량 한도에 걸림', 'Weight limit reached')}</span>` : '') + (need ? `<div class="meta"><span>${L('필요', 'Needed')}</span><span style="color:#fff">${x.nC ? x.nC + L('대', '') : L('불가', 'no fit')}</span></div>` : '');
+    return card(x.c.id === S.sel, `data-sel="${x.c.id}"`, esc(x.c.name), `${fmt(x.C.L)}×${fmt(x.C.W)}×${fmt(x.C.H)}`, fmt(x.cap), 'ctn', bars(v, w), ex);
+  }).join('');
+  const x = res.find(r => r.c.id === S.sel) || res[0];
+  const nC = x.nC || 1; if (S.ci >= nC) S.ci = 0;
+  const isLast = x.nC && S.ci === x.nC - 1;
+  const k = isLast ? x.lastN : x.cap;
+  const boxes = x.boxesFor(k);
+  const colorOf = b => b.g === 'P' ? '#a8865a' : OPAL[b.g] || '#8fd3ff';
+  setScene(x.C, boxes, colorOf);
+  $('#pick').innerHTML = x.nC > 1 ? Array.from({ length: x.nC }, (_, i) => `<button data-ci="${i}" aria-pressed="${i === S.ci}">${L('', '#')}${i + 1}${L('호', '')} · ${fmt(i === x.nC - 1 ? x.lastN : x.cap)} ctn</button>`).join('') : '';
+  const pcs = k * (+s.pcs || 0), kg = k * s.kg + (x.pal ? Math.ceil(k / Math.max(1, x.pal.n)) * (+s.pal.kg || 0) : 0);
+  $('#ovT').textContent = `${x.c.name} · ${fmt(k)} ctn`;
+  $('#ovS').textContent = `${pcs ? fmt(pcs) + ' pcs · ' : ''}${fmt(k * vol1, 2)} CBM · ${fmt(kg)} kg${x.pal ? ` · ${L('팔레트', 'pallets')} ${fmt(Math.ceil(k / Math.max(1, x.pal.n)))}` : ''}`;
+  const used = [...new Set(boxes.filter(b => b.g !== 'P').map(b => b.g))].sort();
+  $('#legend').innerHTML = used.map(g => `<span style="--c:${OPAL[g]}">${ON(g >> 1)}${g % 2 ? L(' · 90° 회전', ' · turned 90°') : ''}</span>`).join('') + (x.pal ? `<span style="--c:#a8865a">${L('팔레트', 'Pallet')}</span>` : '');
+  const segs = mergeSegs(x.r.segs || []);
+  const unitName = x.pal ? L('팔레트', 'Pallet') : L('카톤', 'Carton');
+  let rows = segs.map((g, i) => `<tr><td>${i + 1}</td><td class="n">${fmt(g.len)} × ${g.k}</td><td>${g.layers.filter(l => l.per).map(l => L(`${ON(l.o)}: 바닥 ${l.per}개 × ${l.n}단`, `${ON(l.o)}: ${l.per} per layer × ${l.n} layers`)).join('<br>')}</td><td class="n">${fmt(g.count)}</td></tr>`).join('');
+  const palTxt = x.pal ? L(`<p class="sum">팔레트 1개에 카톤 <strong>${fmt(x.pal.n)}</strong> ctn (높이 ${fmt(x.pal.unit.h)} mm, ${fmt(x.pal.unit.kg)} kg) · 컨테이너에 팔레트 <strong>${fmt(x.r.count)}</strong>개</p>`, `<p class="sum"><strong>${fmt(x.pal.n)}</strong> ctn per pallet (height ${fmt(x.pal.unit.h)} mm, ${fmt(x.pal.unit.kg)} kg) · <strong>${fmt(x.r.count)}</strong> pallets per container</p>`) : '';
+  $('#detail').innerHTML = `<div class="sec"><h3>${esc(x.c.name)} ${L('바닥 배치도', 'floor plan')}</h3>
+    <p class="sum">${L('최대', 'Max')} <strong>${fmt(x.cap)}</strong> ctn${s.pcs ? ` (${fmt(x.cap * s.pcs)} pcs)` : ''} · ${L('카톤 1개', 'one carton')} ${fmt(vol1, 3)} CBM · ${L('바닥에서 본 첫 단 기준입니다.', 'Plan shows the bottom layer.')}</p>${palTxt}
+    ${planSVG(x.C, boxes, colorOf, segs)}
+    <h3 style="margin-top:18px">${L('구간별 적재 방법 (안쪽부터)', 'How to load each section (from the back)')}</h3>
+    <div class="scroll"><table class="t stack"><thead><tr><th>${L('구간', 'Section')}</th><th class="n">${L('길이 mm × 반복', 'Length mm × repeats')}</th><th>${unitName} ${L('배치', 'layout')}</th><th class="n">${unitName}${L(' 수', 's')}</th></tr></thead><tbody>${rows || `<tr><td colspan="4">${L('들어가는 방법이 없습니다. 치수를 확인해 주세요.', 'Nothing fits. Please check the sizes.')}</td></tr>`}</tbody></table></div>
+    <div class="btns"><button class="btn" id="copy">${L('결과 복사 (엑셀 붙여넣기용)', 'Copy results (for Excel)')}</button><span class="hint" id="copied"></span></div></div>`;
+  copyText = () => [L('컨테이너\t내부 규격(mm)\t최대 ctn\tpcs\tCBM\tkg\t필요 대수', 'Container\tInside (mm)\tMax ctn\tpcs\tCBM\tkg\tContainers needed'), ...res.map(r => [r.c.name, `${r.C.L}x${r.C.W}x${r.C.H}`, r.cap, r.cap * (+s.pcs || 0), (r.cap * vol1).toFixed(2), Math.round(r.cap * s.kg), r.nC || ''].join('\t')), '', `${L('카톤', 'Carton')}\t${s.l}x${s.w}x${s.h} mm\t${s.kg} kg\t${s.pcs} pcs/ctn`].join('\n');
+}
+
+function runMix() {
+  const rows = S.mix.rows.map((r, i) => ({ name: r.name || `${L('품목', 'Item')} ${i + 1}`, l: +r.l, w: +r.w, h: +r.h, kg: +r.kg || 0, qty: +r.qty || 0, upright: !!r.up }));
+  const totQ = rows.reduce((s, r) => s + r.qty, 0), totV = rows.reduce((s, r) => s + r.qty * cbm(r.l, r.w, r.h), 0), totKg = rows.reduce((s, r) => s + r.qty * r.kg, 0);
+  const G = S.gap, gl = +G.lw || 0, gh = +G.h || 0;
+  const prow = rows.map(r => ({ ...r, l: r.l + gl, w: r.w + gl, h: r.h + gh, v: r.l * r.w * r.h }));
+  const keepPack = C => {
+    const one = parts => LP.packMixed(C, prow.map((x, i) => ({ ...x, qty: parts.filter(p => p.i === i).reduce((a, p) => a + p.qty, 0) })), { order: S.mix.order, maxContainers: 1 });
+    const fits = parts => { const t = one(parts); return t.conts.length <= 1 && t.left === 0; };
+    const bins = [], items = prow.map((x, i) => ({ idx: i, rem: 0, unfit: 0 }));
+    prow.forEach((row, i) => {
+      let q = Math.max(0, Math.floor(row.qty || 0)); if (!q) return;
+      const b = bins.find(b => fits([...b, { i, qty: q }]));
+      if (b) { b.push({ i, qty: q }); return; }
+      while (q > 0) {
+        if (fits([{ i, qty: q }])) { bins.push([{ i, qty: q }]); q = 0; break; }
+        const t = one([{ i, qty: q }]), n = t.conts[0] ? t.conts[0].boxes.length : 0;
+        if (!n) { items[i].rem = q; items[i].unfit = q; break; }
+        bins.push([{ i, qty: n }]); q -= n;
+      }
+    });
+    const conts = bins.map(b => one(b).conts[0]).filter(Boolean);
+    return { conts, items, left: items.reduce((a, it) => a + it.rem, 0), bins };
+  };
+  const res = S.conts.map(c0 => { const C = { ...effC(c0), maxVol: (+c0.cbm || 0) * 1e9 }; return { c: c0, C, r: S.mix.keep ? keepPack(C) : LP.packMixed(C, prow, { order: S.mix.order }) }; });
+  // recommendation
+  let reco = '';
+  const by = id => res.find(x => x.c.id === id);
+  const b = by('40HC'), sm = by('20GP');
+  if (totQ && b && b.r.conts.length) {
+    if (sm && sm.r.conts.length === 1 && !sm.r.left) reco = L(`추천: <b>${esc(sm.c.name)} 1대</b>에 모두 실립니다.`, `Suggested: everything fits in <b>1 × ${esc(sm.c.name)}</b>.`);
+    else if (b.r.conts.length === 1 && !b.r.left) reco = L(`추천: <b>${esc(b.c.name)} 1대</b>에 모두 실립니다.`, `Suggested: everything fits in <b>1 × ${esc(b.c.name)}</b>.`);
+    else if (!b.r.left) {
+      const n = b.r.conts.length, last = b.r.conts[n - 1];
+      const cnt = {}; for (const x of last.boxes) cnt[x.g] = (cnt[x.g] || 0) + 1;
+      const rest = rows.map((r, i) => ({ ...r, qty: cnt[i] || 0 }));
+      const t = sm ? LP.packMixed(sm.C, rest.map(r => ({ ...r, l: r.l + gl, w: r.w + gl, h: r.h + gh, v: r.l * r.w * r.h })), { order: S.mix.order }) : null;
+      reco = t && t.conts.length === 1 && !t.left ? L(`추천: <b>${esc(b.c.name)} ${n - 1}대 + ${esc(sm.c.name)} 1대</b>`, `Suggested: <b>${n - 1} × ${esc(b.c.name)} + 1 × ${esc(sm.c.name)}</b>`) : L(`추천: <b>${esc(b.c.name)} ${n}대</b>`, `Suggested: <b>${n} × ${esc(b.c.name)}</b>`);
+    }
+  }
+  $('#reco').innerHTML = reco ? `<div class="reco">${reco} · ${L('총', 'total')} ${fmt(totQ)} ctn, ${fmt(totV, 2)} CBM, ${fmt(totKg)} kg</div>` : '';
+  $('#cards').innerHTML = res.map(x => {
+    const n = x.r.conts.length, cv = +x.c.cbm || cbm(x.C.L, x.C.W, x.C.H);
+    const v = n ? totV / (n * cv) * 100 : 0, w = n && x.c.kg ? totKg / (n * x.c.kg) * 100 : 0;
+    const unfit = x.r.items.some(it => it.unfit);
+    return card(x.c.id === S.msel, `data-msel="${x.c.id}"`, esc(x.c.name), `${fmt(x.C.L)}×${fmt(x.C.W)}×${fmt(x.C.H)}`, n, L('대 필요', 'needed'), bars(v, w), (unfit ? `<span class="tag">${L('안 들어가는 카톤 있음', 'Some cartons do not fit')}</span>` : '') + (x.r.left && !unfit ? `<span class="tag">${fmt(x.r.left)} ctn ${L('남음', 'left over')}</span>` : ''));
+  }).join('');
+  const x = res.find(r => r.c.id === S.msel) || res[0];
+  const N = x.r.conts.length; if (S.mci >= N) S.mci = 0;
+  const ct = x.r.conts[S.mci] || { boxes: [], blocks: [], kg: 0 };
+  const colorOf = b => PAL[b.g % PAL.length];
+  setScene(x.C, ct.boxes, colorOf);
+  $('#pick').innerHTML = N > 1 ? x.r.conts.map((c, i) => `<button data-mci="${i}" aria-pressed="${i === S.mci}">${L('', '#')}${i + 1}${L('호', '')} · ${fmt(c.boxes.length)} ctn</button>`).join('') : '';
+  const v = ct.boxes.reduce((s, b) => s + prow[b.g].v, 0) / 1e9;
+  $('#ovT').textContent = `${x.c.name} ${N > 1 ? L((S.mci + 1) + '호', '#' + (S.mci + 1)) : ''} · ${fmt(ct.boxes.length)} ctn`;
+  $('#ovS').textContent = `${fmt(v, 2)} / ${fmt(+x.c.cbm || cbm(x.C.L, x.C.W, x.C.H), 0)} CBM · ${fmt(ct.kg)} kg`;
+  $('#legend').innerHTML = rows.map((r, i) => `<span style="--c:${PAL[i % PAL.length]}">${esc(r.name)}</span>`).join('');
+  const per = x.r.conts.map(c => { const m = {}; for (const b of c.boxes) m[b.g] = (m[b.g] || 0) + 1; return m; });
+  const head = `<tr><th>${L('품명', 'Item')}</th><th class="n">${L('주문', 'Order')}</th>${x.r.conts.map((_, i) => `<th class="n">${L(i + 1 + '호', '#' + (i + 1))}</th>`).join('')}<th class="n">${L('미적재', 'Not loaded')}</th></tr>`;
+  const body = rows.map((r, i) => { const it = x.r.items.find(t => t.idx === i); const left = it ? it.rem : r.qty; return `<tr><td><span class="dot" style="background:${PAL[i % PAL.length]}"></span> ${esc(r.name)}</td><td class="n">${fmt(r.qty)}</td>${per.map(m => `<td class="n">${fmt(m[i] || 0)}</td>`).join('')}<td class="n" style="${left ? 'color:#ff5c8a' : ''}">${fmt(left)}</td></tr>`; }).join('');
+  const seq = ct.blocks.map((bk, i) => `<tr><td>${i + 1}</td><td><span class="dot" style="background:${PAL[bk.idx % PAL.length]}"></span> ${esc(bk.name || '')}</td><td>${L(`${bk.nx}열 × 폭 ${bk.ny} × ${bk.nz}단`, `${bk.nx} rows × ${bk.ny} across × ${bk.nz} high`)}</td><td class="n">${fmt(bk.n)}</td><td class="n">${fmt(bk.x / 1000, 2)} m</td><td>${bk.d[2] === Math.ceil(prow[bk.idx].h) ? L('정방향', 'Upright') : L('눕힘', 'On side')}</td></tr>`).join('');
+  $('#detail').innerHTML = `<div class="sec"><h3>${L('품목별 배분', 'Split by item')}</h3><div class="scroll"><table class="t">${head}${body}</table></div>
+    <h3 style="margin-top:18px">${N > 1 ? L(S.mci + 1 + '호 ', '#' + (S.mci + 1) + ' ') : ''}${L('적재 순서 (안쪽부터)', 'load order (from the back)')}</h3>
+    <div class="scroll"><table class="t stack"><thead><tr><th>#</th><th>${L('품명', 'Item')}</th><th>${L('배치 (길이 방향 열 × 폭 × 단)', 'Block (rows × across × high)')}</th><th class="n">ctn</th><th class="n">${L('시작 위치', 'Starts at')}</th><th>${L('방향', 'Orientation')}</th></tr></thead><tbody>${seq || `<tr><td colspan="6">${L('실을 카톤이 없습니다.', 'No cartons to load.')}</td></tr>`}</tbody></table></div>
+    <div class="btns"><button class="btn" id="copy">${L('결과 복사 (엑셀 붙여넣기용)', 'Copy results (for Excel)')}</button><span class="hint" id="copied"></span></div></div>`;
+  copyText = () => [[L('품명', 'Item'), L('주문 ctn', 'Order ctn'), ...x.r.conts.map((_, i) => `${x.c.name} ${L(i + 1 + '호', '#' + (i + 1))}`), L('미적재', 'Not loaded')].join('\t'), ...rows.map((r, i) => { const it = x.r.items.find(t => t.idx === i); return [r.name, r.qty, ...per.map(m => m[i] || 0), it ? it.rem : r.qty].join('\t'); })].join('\n');
+}
+
+function runInner() {
+  const n = S.inner, t = +n.t || 0;
+  const C = { L: n.cl - 2 * t, W: n.cw - 2 * t, H: n.ch - 2 * t, maxKg: (+n.maxKg || 0) - (+n.tare || 0) };
+  const r = LP.packHomog(C, { l: +n.pl, w: +n.pw, h: +n.ph, kg: +n.pkg || 0 }, { upright: n.up });
+  const k = r.count, gross = k * (+n.pkg || 0) + (+n.tare || 0), fill = C.L > 0 ? k * n.pl * n.pw * n.ph / (C.L * C.W * C.H) * 100 : 0;
+  $('#reco').innerHTML = '';
+  $('#cards').innerHTML = card(true, 'disabled', L('카톤당 수량', 'Pcs per carton'), `${L('안쪽', 'Inside')} ${fmt(C.L)}×${fmt(C.W)}×${fmt(C.H)} mm`, fmt(k), 'pcs', bars(fill, n.maxKg ? gross / n.maxKg * 100 : 0), r.weightLimited ? `<span class="tag">${L('중량 한도에 걸림', 'Weight limit reached')}</span>` : '')
+    + card(false, 'disabled', L('카톤 총중량', 'Carton gross weight'), L(`빈 카톤 ${fmt(+n.tare, 2)} kg 포함`, `incl. empty carton ${fmt(+n.tare, 2)} kg`), fmt(gross, 2), 'kg', '')
+    + card(false, 'disabled', L('카톤 부피', 'Carton volume'), L('외경 기준', 'outside size'), fmt(cbm(n.cl, n.cw, n.ch), 3), 'CBM', '');
+  const colorOf = b => OPAL[b.g] || '#8fd3ff';
+  setScene(C, r.boxes, colorOf);
+  $('#pick').innerHTML = '';
+  $('#ovT').textContent = L(`카톤 1개 · ${fmt(k)} pcs`, `One carton · ${fmt(k)} pcs`);
+  $('#ovS').textContent = L(`채움 ${fmt(fill, 1)}% · 총중량 ${fmt(gross, 2)} kg`, `${fmt(fill, 1)}% filled · gross ${fmt(gross, 2)} kg`);
+  const used = [...new Set(r.boxes.map(b => b.g))].sort();
+  $('#legend').innerHTML = used.map(g => `<span style="--c:${OPAL[g]}">${ON(g >> 1)}${g % 2 ? L(' · 90° 회전', ' · turned 90°') : ''}</span>`).join('');
+  const segs = mergeSegs(r.segs);
+  $('#detail').innerHTML = `<div class="sec"><h3>${L('카톤 안 배치', 'Layout inside the carton')}</h3>
+    <p class="sum">${L(`이 카톤에 <strong>${fmt(k)}</strong> pcs, 총중량 <strong>${fmt(gross, 2)}</strong> kg. 왼쪽 버튼을 누르면 이 카톤 규격으로 컨테이너 적재를 계산합니다.`, `<strong>${fmt(k)}</strong> pcs fit in this carton, gross <strong>${fmt(gross, 2)}</strong> kg. Use the button on the left to plan a container with this carton.`)}</p>
+    ${planSVG(C, r.boxes, colorOf, segs, true)}
+    <div class="scroll" style="margin-top:12px"><table class="t stack"><thead><tr><th>${L('구간', 'Section')}</th><th class="n">${L('길이 mm × 반복', 'Length mm × repeats')}</th><th>${L('배치', 'Layout')}</th><th class="n">pcs</th></tr></thead><tbody>${segs.map((g, i) => `<tr><td>${i + 1}</td><td class="n">${fmt(g.len)} × ${g.k}</td><td>${g.layers.filter(l => l.per).map(l => L(`${ON(l.o)}: 바닥 ${l.per}개 × ${l.n}단`, `${ON(l.o)}: ${l.per} per layer × ${l.n} layers`)).join('<br>')}</td><td class="n">${fmt(g.count)}</td></tr>`).join('') || `<tr><td colspan="4">${L('들어가지 않습니다. 치수를 확인해 주세요.', 'Nothing fits. Please check the sizes.')}</td></tr>`}</tbody></table></div></div>`;
+  copyText = () => `${L('카톤 외경', 'Carton outside')}\t${n.cl}x${n.cw}x${n.ch} mm\n${L('안쪽', 'Inside')}\t${C.L}x${C.W}x${C.H} mm\n${L('제품', 'Product')}\t${n.pl}x${n.pw}x${n.ph} mm\npcs/ctn\t${k}\n${L('총중량 kg', 'Gross kg')}\t${gross.toFixed(2)}`;
+}
+
+const F2 = {};
+const styleOf = r => ((r.style || (r.name || '').split(' / ')[0]) || '').trim().toUpperCase();
+function palItems() {
+  const P = S.pal, Hav = (+P.maxH || 0) - (+P.ph || 0), pl = +P.pl, pw = +P.pw;
+  return { Hav, items: P.rows.map((r, i) => {
+    const it = { i, name: r.name || `${L('품목', 'Item')} ${i + 1}`, style: styleOf(r), port: (r.port || '').trim(), grp: P.split ? (r.grp || '').trim() : '', l: +r.l, w: +r.w, h: +r.h, kg: +r.kg || +P.defKg || 0, qty: Math.max(0, Math.round(+r.qty || 0)), pcs: +r.pcs || 0 };
+    const key = pl + 'x' + pw + ':' + Math.ceil(it.l) + 'x' + Math.ceil(it.w);
+    if (!F2[key]) { const F = it.l > 0 && it.w > 0 ? LP.floor2D(pl, pw, Math.ceil(it.l), Math.ceil(it.w)) : null; const per = F ? F.cnt(F.RX[Math.floor(pl)]) : 0; F2[key] = { per, rects: F && per ? F.rects(F.RX[Math.floor(pl)]) : [] }; }
+    it.per = F2[key].per; it.rects = F2[key].rects;
+    let lay = it.h > 0 ? Math.floor(Hav / it.h) : 0;
+    if (+P.maxPkg > 0 && it.kg > 0 && it.per) lay = Math.min(lay, Math.floor((P.maxPkg - (+P.kg || 0)) / (it.per * it.kg)));
+    it.layers = Math.max(0, lay); it.cpp = it.per * it.layers;
+    it.area = it.per * it.l * it.w / (pl * pw) * 100;
+    return it;
+  }) };
+}
+// parts: [{i, qty}] ; tier 0 = no mixing, 1 = same style only, 2 = any
+// A pallet is a stack of layers; a layer holds cartons with the same footprint.
+function palPlan(parts, tier, base) {
+  const P = S.pal, { items, Hav } = base || palItems();
+  const q = {}; for (const p of parts) q[p.i] = (q[p.i] || 0) + p.qty;
+  const lim = +P.maxPkg > 0 ? P.maxPkg - (+P.kg || 0) : Infinity;
+  const pallets = [], bad = [];
+  const mk = layers => {
+    const m = new Map(); for (const ly of layers) for (const c of ly.cells) m.set(c.i, (m.get(c.i) || 0) + c.n);
+    const ps = [...m].map(([i, n]) => ({ i, n }));
+    return { layers, parts: ps, h: +P.ph + layers.reduce((s, l) => s + l.h, 0), kg: ps.reduce((s, p) => s + p.n * items[p.i].kg, 0) + (+P.kg || 0), mixed: ps.length > 1 };
+  };
+  const t = P.mixed ? tier : 0;
+  const blocks = [], partial = [];
+  for (const i of Object.keys(q).map(Number).sort((a, b) => a - b)) {
+    const it = items[i], n = q[i]; if (!n) continue;
+    if (!it.cpp) { bad.push(it); continue; }
+    const full = Math.floor(n / it.cpp), rem = n - full * it.cpp;
+    const L1 = k => ({ h: it.h, cells: [{ i, n: k }], kg: k * it.kg, fp: it.per + ':' + it.l + 'x' + it.w, st: it.style });
+    for (let k = 0; k < full; k++) pallets.push(mk(Array.from({ length: it.layers }, () => L1(it.per))));
+    if (!rem) continue;
+    const fl = Math.floor(rem / it.per), pr = rem - fl * it.per;
+    if (!t) { const ls = Array.from({ length: fl }, () => L1(it.per)); if (pr) ls.push(L1(pr)); pallets.push(mk(ls)); continue; }
+    if (fl) blocks.push({ i, st: it.style, layers: Array.from({ length: fl }, () => L1(it.per)) });
+    if (pr) partial.push({ i, n: pr, it });
+  }
+  if (t) {
+    // shared layers: leftover cartons of the same footprint (and style at tier 1) share a layer
+    const shared = [], fpGroups = new Map();
+    for (const x of partial) { const k = x.it.per + ':' + x.it.l + 'x' + x.it.w + (t === 1 ? '|' + x.it.style : ''); if (!fpGroups.has(k)) fpGroups.set(k, []); fpGroups.get(k).push(x); }
+    for (const g of fpGroups.values()) {
+      g.sort((a, b) => b.it.h - a.it.h || b.n - a.n);
+      let cur = null;
+      for (const x of g) {
+        let left = x.n;
+        while (left > 0) {
+          if (!cur || cur.free === 0) { cur = { h: 0, cells: [], kg: 0, free: x.it.per, st: x.it.style, sts: new Set() }; shared.push(cur); }
+          const k = Math.min(left, cur.free);
+          cur.cells.push({ i: x.i, n: k }); cur.free -= k; cur.kg += k * x.it.kg; cur.h = Math.max(cur.h, x.it.h); cur.sts.add(x.it.style); left -= k;
+        }
+      }
+    }
+    const open = [];
+    const fits = (pl, h, kg, st) => pl.h + h <= Hav && pl.kg + kg <= lim && (t === 2 || pl.st === st);
+    const addTo = (pl, ly) => { pl.layers.push(ly); pl.h += ly.h; pl.kg += ly.kg; };
+    for (const b of blocks.sort((a, b) => b.layers.length * items[b.i].h - a.layers.length * items[a.i].h)) {
+      let ls = b.layers;
+      while (ls.length) {
+        const H = ls.length * ls[0].h, KG = ls.reduce((s, l) => s + l.kg, 0);
+        const whole = open.filter(pl => fits(pl, H, KG, b.st)).sort((x, y) => (y.st === b.st) - (x.st === b.st) || y.h - x.h)[0];
+        if (whole) { ls.forEach(l => addTo(whole, l)); break; }
+        const roomy = open.filter(pl => (t === 2 || pl.st === b.st)).sort((x, y) => x.h - y.h)[0];
+        const k = roomy ? Math.min(ls.length, Math.floor((Hav - roomy.h) / ls[0].h), lim === Infinity ? ls.length : Math.floor((lim - roomy.kg) / ls[0].kg)) : 0;
+        if (k > 0 && ls.length > k && open.length) { ls.slice(0, k).forEach(l => addTo(roomy, l)); ls = ls.slice(k); continue; }
+        const pl = { layers: [], h: 0, kg: 0, st: b.st }; open.push(pl); ls.forEach(l => addTo(pl, l)); break;
+      }
+    }
+    for (const ly of shared.sort((a, b) => b.h - a.h)) {
+      const st = ly.sts.size === 1 ? ly.st : null;
+      const pl = open.filter(p => p.h + ly.h <= Hav && p.kg + ly.kg <= lim && (t === 2 || p.st === st)).sort((x, y) => (y.st === st) - (x.st === st) || y.h - x.h)[0];
+      if (pl) addTo(pl, ly); else { const np = { layers: [], h: 0, kg: 0, st }; open.push(np); addTo(np, ly); }
+    }
+    for (const pl of open) pallets.push(mk(pl.layers.sort((a, b) => (a.cells.length > 1) - (b.cells.length > 1) || b.cells[0].n - a.cells[0].n)));
+  }
+  return { items, pallets, bad, Hav };
+}
+// Split one PO/INV group into containers of at most cap pallets.
+// smCap: pallets that fit the small (20ft) container, 0 if none.
+function packContainers(units, cap, base, smCap) {
+  const P = S.pal, maxT = P.mixed ? 2 : 0, items = base.items;
+  const memo = new Map();
+  const keyOf = parts => parts.map(p => p.i + ':' + p.qty).sort().join(',');
+  const plan = (parts, t) => { const k = t + '|' + keyOf(parts); if (!memo.has(k)) memo.set(k, palPlan(parts, t, base).pallets); return memo.get(k); };
+  const tierFor = parts => {
+    if (smCap) for (let t = 0; t <= maxT; t++) if (plan(parts, t).length <= smCap) return t;
+    for (let t = 0; t <= maxT; t++) if (plan(parts, t).length <= cap) return t;
+    return -1;
+  };
+  const cmemo = new Map();
+  const size = u => u.qty / Math.max(1, items[u.i].cpp);
+  let phase = 1;
+  // phase 1: fewest / smallest containers (ports kept apart unless that saves one); phase 2: same containers, least mixing
+  const cost = parts => {
+    if (!parts.length) return 0;
+    const k = phase + '|' + keyOf(parts); if (cmemo.has(k)) return cmemo.get(k);
+    const t = tierFor(parts); let c;
+    if (t < 0) c = Infinity;
+    else {
+      const ps = plan(parts, t), n = ps.length;
+      const ports = new Set(parts.map(p => items[p.i].port)).size;
+      const base = (smCap && n <= smCap ? 0.6 : 1) + (P.portSep ? (ports - 1) * 0.3 : 0);
+      if (phase === 1) c = base - 0.1 * (parts.reduce((s, u) => s + size(u), 0) / cap) ** 2;
+      else c = base * 100 + t * 0.5 + ps.filter(p => p.mixed).length * 0.05 + new Set(parts.map(u => items[u.i].style)).size * 0.01;
+    }
+    cmemo.set(k, c); return c;
+  };
+  const bins = [], rest = [];
+  for (const u of units) {
+    let q = u.qty; const cpp = items[u.i].cpp;
+    if (!cpp) continue;
+    while (plan([{ i: u.i, qty: q }], 0).length > cap) { const n = cap * cpp; bins.push({ parts: [{ i: u.i, qty: n }], locked: true }); q -= n; }
+    if (q > 0) rest.push({ i: u.i, qty: q });
+  }
+  const open = [];
+  const place = list => {
+    const pool = [];
+    for (const u of [...list].sort((a, b) => size(b) - size(a))) {
+      let best = null;
+      for (const b of pool) { const d = cost([...b.parts, u]) - cost(b.parts); if (isFinite(d) && (!best || d < best.d)) best = { b, d }; }
+      if (best && best.d < 0.5) best.b.parts.push(u); else pool.push({ parts: [u] });
+    }
+    open.push(...pool);
+  };
+  if (P.portSep) for (const pt of [...new Set(rest.map(u => items[u.i].port))]) place(rest.filter(u => items[u.i].port === pt));
+  else place(rest);
+  // local search: move or swap SKUs between containers while the total cost drops
+  const search = () => {
+  const t0 = Date.now();
+  for (let it = 0; it < 400 && Date.now() - t0 < 1500; it++) {
+    if (it === 200) phase = 2;
+    let best = null;
+    const C = open.map(b => cost(b.parts));
+    for (let a = 0; a < open.length; a++) for (let x = 0; x < open[a].parts.length; x++) {
+      const u = open[a].parts[x], A2 = open[a].parts.filter((_, k) => k !== x), cA = cost(A2);
+      for (let b = 0; b < open.length; b++) {
+        if (b === a) continue;
+        const d = cA + cost([...open[b].parts, u]) - C[a] - C[b];
+        if (d < -1e-9 && (!best || d < best.d)) best = { d, a, x, b };
+      }
+    }
+    if (!best) {
+      for (let a = 0; a < open.length && !best; a++) for (let b = a + 1; b < open.length; b++) for (let x = 0; x < open[a].parts.length; x++) for (let y = 0; y < open[b].parts.length; y++) {
+        const A2 = open[a].parts.map((p, k) => k === x ? open[b].parts[y] : p), B2 = open[b].parts.map((p, k) => k === y ? open[a].parts[x] : p);
+        const d = cost(A2) + cost(B2) - C[a] - C[b];
+        if (d < -1e-9 && (!best || d < best.d)) best = { d, a, x, b, y };
+      }
+    }
+    if (!best) {
+      // try to empty one container by spreading its SKUs over the others
+      for (const v of open.map((b, k) => k).sort((p, q) => open[p].parts.length - open[q].parts.length)) {
+        const trial = open.map(b => [...b.parts]); let ok = true;
+        for (const u of [...open[v].parts].sort((p, q) => size(q) - size(p))) {
+          let bb = null;
+          for (let b = 0; b < trial.length; b++) { if (b === v) continue; const d = cost([...trial[b], u]) - cost(trial[b]); if (isFinite(d) && (!bb || d < bb.d)) bb = { b, d }; }
+          if (!bb) { ok = false; break; }
+          trial[bb.b].push(u);
+        }
+        trial[v] = [];
+        if (ok && trial.reduce((s, t) => s + cost(t), 0) < C.reduce((s, c) => s + c, 0) - 1e-9) { trial.forEach((t, k) => { open[k].parts = t; }); best = { done: true }; break; }
+      }
+      if (!best) { if (phase === 1) { phase = 2; continue; } break; }
+    } else if (best.y == null) { const u = open[best.a].parts.splice(best.x, 1)[0]; open[best.b].parts.push(u); }
+    else { const u = open[best.a].parts[best.x]; open[best.a].parts[best.x] = open[best.b].parts[best.y]; open[best.b].parts[best.y] = u; }
+    for (let k = open.length - 1; k >= 0; k--) if (!open[k].parts.length) open.splice(k, 1);
+  }
+  };
+  search();
+  // try cheaper container mixes directly: k big + m small containers, randomized best-fit
+  const fitT = P.mixed ? 2 : 0;
+  const realCost = list => list.reduce((s, b) => { const n = plan(b.parts, Math.max(0, tierFor(b.parts))).length; return s + (smCap && n <= smCap ? 0.6 : 1); }, 0);
+  let seed = 12345; const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
+  const load = rest.reduce((s, u) => s + size(u), 0);
+  const cur = realCost(open);
+  const cfgs = [];
+  for (let k = 0; k <= open.length; k++) for (const m of smCap ? [0, 1] : [0]) { const c = k + 0.6 * m; if (c < cur - 1e-9 && k * cap + m * smCap >= load) cfgs.push({ k, m, c }); }
+  cfgs.sort((x, y) => x.c - y.c);
+  const tEnd = Date.now() + 1200;
+  for (const cf of cfgs) {
+    let found = null;
+    for (let tr = 0; tr < 80 && !found && Date.now() < tEnd; tr++) {
+      const bs = [...Array(cf.k).fill(cap), ...Array(cf.m).fill(smCap)].map(c => ({ c, parts: [], ld: 0 }));
+      const order = rest.map(u => ({ u, key: size(u) * (tr ? 0.6 + 0.8 * rnd() : 1) })).sort((x, y) => y.key - x.key);
+      let ok = true;
+      if (tr % 2) {
+        // fill one container at a time with the biggest SKUs that still fit
+        const left = order.map(o => o.u);
+        for (const b of [...bs].sort((x, y) => x.c - y.c || rnd() - 0.5)) {
+          for (let k = 0; k < left.length; k++) {
+            const u = left[k];
+            if (b.ld + size(u) > b.c + 0.0001) continue;
+            if (plan([...b.parts, u], fitT).length > b.c) continue;
+            b.parts.push(u); b.ld += size(u); left.splice(k, 1); k--;
+          }
+        }
+        ok = !left.length;
+      } else for (const { u } of order) {
+        let best = null;
+        for (const b of bs) {
+          if (b.ld + size(u) > b.c + 0.0001) continue;
+          if (plan([...b.parts, u], fitT).length > b.c) continue;
+          const pm = b.parts.length && b.parts.every(p => items[p.i].port === items[u.i].port) ? 1 : 0;
+          const sm = b.parts.some(p => items[p.i].style === items[u.i].style) ? 1 : 0;
+          const sc = (P.portSep ? pm * 4 : 0) + sm + (b.ld + size(u)) / b.c + (tr ? rnd() * 0.5 : 0);
+          if (!best || sc > best.sc) best = { b, sc };
+        }
+        if (!best) { ok = false; break; }
+        best.b.parts.push(u); best.b.ld += size(u);
+      }
+      if (ok) found = bs.filter(b => b.parts.length);
+    }
+    if (found) { open.length = 0; open.push(...found.map(b => ({ parts: b.parts }))); phase = 2; search(); break; }
+  }
+  return [...bins, ...open].map(b => {
+    const parts = [...b.parts].sort((x, y) => x.i - y.i);
+    const t = Math.max(0, tierFor(parts));
+    return { parts, tier: t, pallets: plan(parts, t) };
+  }).sort((a, b) => a.parts[0].i - b.parts[0].i);
+}
+let palCache = null;
+function runPal() {
+  const P = S.pal;
+  const base = palItems(), items = base.items, all = base;
+  const groups = [];
+  for (const it of items) if (it.qty > 0 && !groups.includes(it.grp)) groups.push(it.grp);
+  const unitH = items.reduce((m, it) => it.qty && it.cpp ? Math.max(m, +P.ph + it.layers * it.h) : m, +P.ph + 1);
+  const geoOf = {};
+  for (const c0 of S.conts) {
+    const C = effC(c0);
+    const geo = LP.packHomog({ L: C.L, W: C.W, H: unitH, maxKg: 0 }, { l: +P.pl, w: +P.pw, h: unitH, kg: 0 }, { upright: true });
+    const capSet = Math.max(0, Math.floor(+P.cap[c0.id] || geo.count));
+    geoOf[c0.id] = { c: c0, C, geo, capSet, fitsH: unitH <= C.H, cap: unitH <= C.H ? Math.min(capSet, geo.count) : 0 };
+  }
+  const ports = [];
+  for (const it of items) if (it.qty > 0 && !ports.includes(it.port)) ports.push(it.port);
+  const portOf = ps => [...new Set(ps.flatMap(p => p.parts.map(q => items[q.i].port)))].filter(Boolean).sort((a, b) => ports.indexOf(a) - ports.indexOf(b)).join(' + ');
+  const ck = JSON.stringify([P.rows, P.pl, P.pw, P.ph, P.maxH, P.kg, P.maxPkg, P.mixed, P.split, P.small, P.keep, P.portSep, P.defKg, P.cap, S.conts, S.margin]);
+  if (!palCache || palCache.k !== ck) palCache = { k: ck, a: {} };
+  const cacheA = palCache.a;
+  const assign = mainId => {
+    if (mainId in cacheA) return cacheA[mainId];
+    const M = geoOf[mainId], sm = geoOf['20GP'], out = [];
+    if (!M || !M.cap) return cacheA[mainId] = null;
+    for (const g of groups) {
+      const units = items.filter(it => it.qty > 0 && it.cpp && it.grp === g).map(it => ({ i: it.i, qty: it.qty }));
+      let bins;
+      if (P.keep) bins = packContainers(units, M.cap, base, P.small && sm && sm.cap && mainId !== '20GP' ? sm.cap : 0);
+      else { const pals = palPlan(units, P.mixed ? 2 : 0, base).pallets; bins = []; for (let k = 0; k < pals.length; k += M.cap) bins.push({ pallets: pals.slice(k, k + M.cap) }); }
+      const cs = bins.map((b, k) => {
+        const T = P.small && sm && sm.cap && mainId !== '20GP' && b.pallets.length <= sm.cap && b.pallets.length < M.cap ? sm : M;
+        const port = portOf(b.pallets);
+        return { T, g, pallets: b.pallets, port, k, pi: Math.min(...port.split(' + ').map(p => ports.indexOf(p))) };
+      });
+      cs.sort((a, b) => a.pi - b.pi || (a.T === sm) - (b.T === sm) || a.k - b.k);
+      cs.forEach((c, n) => { c.no = n + 1; });
+      out.push(...cs);
+    }
+    return cacheA[mainId] = out;
+  };
+  const combo = list => { const m = {}; for (const c of list) m[c.T.c.id] = (m[c.T.c.id] || 0) + 1; return Object.entries(m).map(([id, n]) => ({ name: geoOf[id].c.name, n })); };
+  const comboTxt = cb => cb.map(x => L(`${esc(x.name)} ${x.n}대`, `${x.n} × ${esc(x.name)}`)).join(' + ');
+  const sel = geoOf[P.sel] && geoOf[P.sel].cap ? P.sel : (S.conts.find(c => geoOf[c.id].cap) || {}).id;
+  const list = sel ? assign(sel) : [];
+  const totC = items.reduce((s, it) => s + it.qty, 0), totV = items.reduce((s, it) => s + it.qty * cbm(it.l, it.w, it.h), 0);
+  const np = (list || []).reduce((s, c) => s + c.pallets.length, 0);
+  const totKg = (list || []).reduce((s, c) => s + c.pallets.reduce((a, q) => a + q.kg, 0), 0);
+  const warns = [];
+  for (const it of items.filter(x => x.qty && !x.cpp)) warns.push(L(`${esc(it.name)}: 카톤이 팔렛에 올라가지 않습니다 (치수나 높이 한도 확인).`, `${esc(it.name)}: the carton does not fit on the pallet (check size or height limit).`));
+  for (const it of items) {
+    if (it.qty && +P.maxCkg > 0 && it.kg > +P.maxCkg) warns.push(L(`${esc(it.name)}: 카톤 ${fmt(it.kg, 1)} kg, 한도 ${fmt(+P.maxCkg)} kg 초과`, `${esc(it.name)}: carton ${fmt(it.kg, 1)} kg is over the ${fmt(+P.maxCkg)} kg limit`));
+    if (it.qty && it.cpp && it.area < 90) warns.push(L(`${esc(it.name)}: 팔렛 바닥을 ${fmt(it.area)}%만 채웁니다. 카톤 바닥을 팔렛(${fmt(+P.pl)}×${fmt(+P.pw)})에 맞추면 좋습니다.`, `${esc(it.name)}: cartons cover only ${fmt(it.area)}% of the pallet. Match the carton base to the ${fmt(+P.pl)}×${fmt(+P.pw)} pallet.`));
+  }
+  for (const x of Object.values(geoOf)) if (!x.fitsH) warns.push(L(`${esc(x.c.name)}: 팔렛 높이 ${fmt(unitH)} mm가 컨테이너 안쪽 높이보다 높습니다.`, `${esc(x.c.name)}: pallet height ${fmt(unitH)} mm is above the inside height.`));
+  else if (x.capSet > x.geo.count) warns.push(L(`${esc(x.c.name)}: 기준 ${x.capSet}개지만 바닥에는 ${x.geo.count}개까지만 들어갑니다.`, `${esc(x.c.name)}: your standard is ${x.capSet} but only ${x.geo.count} fit on the floor.`));
+  const reco = list && list.length ? L(`<b>${comboTxt(combo(list))}</b> · 팔렛 ${np}개${groups.length > 1 ? ` · PO/INV ${groups.length}건` : ''}`, `<b>${comboTxt(combo(list))}</b> · ${np} pallets${groups.length > 1 ? ` · ${groups.length} PO/INV groups` : ''}`) : '';
+  $('#reco').innerHTML = (reco ? `<div class="reco">${L('적재 계획', 'Plan')}: ${reco} · ${fmt(totC)} ctn, ${fmt(totV, 2)} CBM, ${fmt(totKg)} kg</div>` : '') + (warns.length ? `<div class="warn">${warns.map(w => `<p>${w}</p>`).join('')}</div>` : '');
+  $('#cards').innerHTML = S.conts.map(c0 => {
+    const x = geoOf[c0.id], ls = assign(c0.id) || [], n = ls.length;
+    const cb = combo(ls), other = cb.filter(q => q.name !== c0.name);
+    return card(c0.id === sel, `data-psel="${c0.id}"`, esc(c0.name), L(`팔렛 ${x.cap}개/대 · 바닥 최대 ${x.geo.count}`, `${x.cap} pallets each · floor max ${x.geo.count}`), n ? (cb.find(q => q.name === c0.name) || { n: 0 }).n : '–', L('대', '×') , other.length ? `<div class="meta"><span>+ ${other.map(q => L(`${esc(q.name)} ${q.n}대`, `${q.n} × ${esc(q.name)}`)).join(', ')}</span></div>` : '<div class="meta"><span>&nbsp;</span></div>');
+  }).join('');
+  const N = list ? list.length : 0;
+  if (P.ci >= N) P.ci = 0;
+  const cur = N ? list[P.ci] : null, mine = cur ? cur.pallets : [], T = cur ? cur.T : geoOf[sel || 'HC'] || Object.values(geoOf)[0];
+  const pos = T.geo.boxes || [];
+  const boxes = [];
+  mine.forEach((p, k) => {
+    const u = pos[k]; if (!u) return;
+    const rot = +P.pl !== +P.pw && u.dx !== +P.pl;
+    boxes.push({ x: u.x, y: u.y, z: 0, dx: u.dx, dy: u.dy, dz: +P.ph, g: 'P' });
+    let z = +P.ph;
+    for (const ly of p.layers) {
+      const rects = items[ly.cells[0].i].rects; let k = 0;
+      for (const c of ly.cells) for (let m = 0; m < c.n && k < rects.length; m++, k++) {
+        const rc = rects[k], it = items[c.i];
+        boxes.push(rot ? { x: u.x + rc.y, y: u.y + rc.x, z, dx: rc.h, dy: rc.w, dz: it.h, g: c.i } : { x: u.x + rc.x, y: u.y + rc.y, z, dx: rc.w, dy: rc.h, dz: it.h, g: c.i });
+      }
+      z += ly.h;
+    }
+  });
+  const colorOf = b => b.g === 'P' ? '#a8865a' : PAL[b.g % PAL.length];
+  setScene(T.C, boxes, colorOf);
+  const lab = c => `${c.g ? esc(c.g) + ' · ' : ''}${c.port ? esc(c.port) + ' · ' : ''}${esc(c.T.c.name)} ${L(c.no + '호', '#' + c.no)}`;
+  $('#pick').innerHTML = N > 1 ? list.map((c, i) => `<button data-pci="${i}" aria-pressed="${i === P.ci}">${lab(c)} · PL ${c.pallets.length}</button>`).join('') : '';
+  const ctnOf = ps => ps.reduce((s, p) => s + p.parts.reduce((a, q) => a + q.n, 0), 0);
+  const volOf = ps => ps.reduce((s, p) => s + p.parts.reduce((a, q) => a + q.n * cbm(items[q.i].l, items[q.i].w, items[q.i].h), 0), 0);
+  const kgOf = ps => ps.reduce((s, p) => s + p.kg, 0);
+  $('#ovT').textContent = cur ? `${cur.g ? cur.g + ' · ' : ''}${cur.port ? cur.port + ' · ' : ''}${cur.T.c.name} ${L(cur.no + '호', '#' + cur.no)} · PL ${mine.length}` : L('실을 팔렛이 없습니다', 'No pallets');
+  $('#ovS').textContent = `${fmt(ctnOf(mine))} ctn · ${fmt(volOf(mine), 2)} CBM · ${fmt(kgOf(mine))} kg`;
+  const inCur = new Set(mine.flatMap(p => p.parts.map(q => q.i)));
+  $('#legend').innerHTML = items.filter(it => it.qty && (!cur || inCur.has(it.i))).map(it => `<span style="--c:${PAL[it.i % PAL.length]}">${esc(it.name)}</span>`).join('') + `<span style="--c:#a8865a">${L('팔렛', 'Pallet')}</span>`;
+  const itemRows = items.filter(it => it.qty).map(it => `<tr><td><span class="dot" style="background:${PAL[it.i % PAL.length]}"></span> ${esc(it.name)}</td><td>${esc(it.grp)}${it.port ? ' · ' + esc(it.port) : ''}</td><td>${fmt(it.l / 10, 1)}×${fmt(it.w / 10, 1)}×${fmt(it.h / 10, 1)}</td><td class="n">${fmt(it.qty)}</td><td class="n">${it.per}</td><td class="n">${it.layers}</td><td class="n">${fmt(it.cpp)}</td><td class="n">${it.pcs ? fmt(it.cpp * it.pcs) : ''}</td><td class="n">${it.cpp ? fmt(it.qty / it.cpp, 2) : '–'}</td></tr>`).join('');
+  const desc = p => p.parts.map(q => `${esc(items[q.i].name)} ${q.n}`).join(' + ');
+  const start = 0;
+  const palRows = mine.map((p, k) => `<tr><td>${start + k + 1}</td><td>${desc(p)}${p.mixed ? ' <span class="tag" style="margin:0">MIXED</span>' : ''}</td><td class="n">${ctnOf([p])}</td><td class="n">${fmt(p.h)}</td><td class="n">${fmt(p.kg)}</td></tr>`).join('');
+  const contRows = (list || []).map(c => `<tr><td>${esc(c.T.c.name)} ${L(c.no + '호', '#' + c.no)}</td><td>${esc(c.g)}</td><td>${esc(c.port)}</td><td class="n">${c.pallets.length}</td><td class="n">${fmt(ctnOf(c.pallets))}</td><td class="n">${fmt(volOf(c.pallets), 2)}</td><td class="n">${fmt(kgOf(c.pallets))}</td></tr>`).join('');
+  $('#detail').innerHTML = `<div class="sec"><h3>${L('품목별 팔렛 계산', 'Pallets per item')}</h3>
+    <p class="sum">${L(`팔렛 ${fmt(+P.pl)}×${fmt(+P.pw)}×${fmt(+P.ph)} mm, 높이 한도 ${fmt(+P.maxH)} mm → 카톤 쌓는 높이 ${fmt(all.Hav)} mm`, `Pallet ${fmt(+P.pl)}×${fmt(+P.pw)}×${fmt(+P.ph)} mm, height limit ${fmt(+P.maxH)} mm → ${fmt(all.Hav)} mm for cartons`)} · ${L('총 팔렛', 'total pallets')} <strong>${np}</strong></p>
+    <div class="scroll"><table class="t"><thead><tr><th>${L('품명', 'Item')}</th><th>PO/INV</th><th>${L('규격 cm', 'Size cm')}</th><th class="n">ctn</th><th class="n">${L('단당', 'per layer')}</th><th class="n">${L('단수', 'layers')}</th><th class="n">${L('ctn/팔렛', 'ctn/pallet')}</th><th class="n">${L('pcs/팔렛', 'pcs/pallet')}</th><th class="n">${L('팔렛 환산', 'pallets')}</th></tr></thead><tbody>${itemRows}</tbody></table></div>
+    <h3 style="margin-top:18px">${L('컨테이너별 요약', 'By container')}</h3>
+    <div class="scroll"><table class="t"><thead><tr><th>${L('컨테이너', 'Container')}</th><th>PO/INV</th><th>PORT</th><th class="n">PL</th><th class="n">ctn</th><th class="n">CBM</th><th class="n">kg</th></tr></thead><tbody>${contRows || `<tr><td colspan="7">${L('실을 팔렛이 없습니다.', 'No pallets to load.')}</td></tr>`}</tbody></table></div>
+    <h3 style="margin-top:18px">${cur ? lab(cur) + ' ' : ''}${L('팔렛 목록 (안쪽부터)', 'pallet list (from the back)')}</h3>
+    <div class="scroll"><table class="t stack"><thead><tr><th>PL#</th><th>${L('내용 (품명 ctn)', 'Contents (item ctn)')}</th><th class="n">ctn</th><th class="n">${L('높이 mm', 'Height mm')}</th><th class="n">kg</th></tr></thead><tbody>${palRows}</tbody></table></div>
+    <p class="hint">${L('PO/INV(INV#)마다 따로 컨테이너를 잡고, 같은 품번은 한 컨테이너에 모읍니다 (한 컨테이너보다 많을 때만 나눕니다). 팔렛 수가 큰 품번부터 가장 잘 맞는 컨테이너에 넣고, 컨테이너 하나를 비울 수 있으면 품번을 옮겨 대수를 줄입니다. PORT(JTSA, MM 등)는 따로 싣고, 그래야 대수가 줄어들 때만 섞습니다. 팔렛은 품번별로 꽉 채우고, 그래도 넘칠 때만 같은 스타일끼리, 마지막으로 다른 스타일과 MIXED 팔렛을 만듭니다. PL#는 컨테이너마다 1부터 셉니다.', 'Each PO/INV (INV#) gets its own containers and each SKU stays in one container (split only if it is bigger than one). The largest SKUs go first into the best-fitting container, and SKUs are moved when that empties a container. Each PORT (JTSA, MM …) is loaded separately and mixed only when that saves a container. Pallets hold one SKU; leftovers are combined only when needed, same style first, then a MIXED pallet. PL# restarts at 1 in each container.')}</p>
+    <div class="btns"><button class="btn pri" id="xlsx">${L('엑셀 다운로드 (로딩 플랜)', 'Download Excel (loading plan)')}</button><button class="btn" id="copy">${L('결과 복사 (엑셀 붙여넣기용)', 'Copy results (for Excel)')}</button><span class="hint" id="copied"></span></div></div>`;
+  xlsxSheets = () => { const e = palExport(list || [], items); return [{ name: 'LOADING PLAN', aoa: e.aoa, merges: e.merges }, { name: 'PALLETS', aoa: e.pal }]; };
+  copyText = () => {
+    const out = [['PO/INV', L('컨테이너', 'Container'), 'PL#', L('내용', 'Contents'), 'ctn', L('높이 mm', 'Height mm'), 'kg', 'MIXED'].join('\t')];
+    const seen = {};
+    (list || []).forEach((c, i) => c.pallets.forEach(p => { seen[i] = (seen[i] || 0) + 1; out.push([c.g, `${c.T.c.name} ${L(c.no + '호', '#' + c.no)}`, seen[i], p.parts.map(q => `${items[q.i].name} ${q.n}`).join(' + '), ctnOf([p]), p.h, Math.round(p.kg), p.mixed ? 'MIXED' : ''].join('\t')); }));
+    return out.join('\n');
+  };
+}
+
+const num = s => parseFloat(String(s ?? '').replace(/,/g, '')) || 0;
+const normH = h => String(h || '').toUpperCase().replace(/[\s.'’`"_\-]/g, '');
+const findCol = (H, ...res) => { for (const re of res) { const k = H.findIndex(h => re.test(h)); if (k >= 0) return k; } return -1; };
+function parseHeaderPaste(txt) {
+  const lines = txt.split(/\r?\n/).filter(l => l.trim());
+  const isHead = l => { const c = l.split('\t').map(normH); return c.some(x => /^(CTNQ?TY|CTNS?|CARTONS?)$/.test(x)) && ['L', 'W', 'H'].every(k => c.some(x => x === k || x.startsWith(k + '(')) ); };
+  const hi = lines.findIndex(isHead);
+  if (hi < 0) return null;
+  const cols = lines[hi].split('\t').map(x => x.trim());
+  const H = cols.map(normH);
+  const dim = k => findCol(H, new RegExp('^' + k + '(\\((CM|MM)\\))?$'));
+  const ix = { ctn: findCol(H, /^CTNQ?TY$/, /^CTNS?$/, /^CARTONS?$/), l: dim('L'), w: dim('W'), h: dim('H'), pcs: findCol(H, /^PCS\/?CTN$/, /PCSPERCTN/), inv: findCol(H, /^INV/, /INVOICE/), po: findCol(H, /^BUYERPO/, /^PO/), port: findCol(H, /^PORT$/), style: findCol(H, /^STYLENAME$/, /^STYLE$/), color: findCol(H, /^COLOU?R$/), kg: findCol(H, /^(GW|GWKG|GROSSWEIGHT|KG|WEIGHT|CTNKG)$/) };
+  const f = /MM/.test(H[ix.l]) ? 1 : 10;
+  const rows = lines.slice(hi + 1).map(l => l.split('\t')).filter(c => num(c[ix.ctn]) > 0 && num(c[ix.l]) > 0 && !/TOTAL/i.test(c.slice(0, 2).join(' ')) && !isHead(c.join('\t')))
+    .map(c => {
+      const g = k => k >= 0 ? String(c[k] ?? '').trim() : '';
+      const style = g(ix.style);
+      return { name: [style, g(ix.color)].filter(Boolean).join(' / ') || g(0), style, l: num(c[ix.l]) * f, w: num(c[ix.w]) * f, h: num(c[ix.h]) * f, kg: ix.kg >= 0 ? num(c[ix.kg]) : 0, qty: Math.round(num(c[ix.ctn])), pcs: Math.round(num(c[ix.pcs])), grp: g(ix.inv) || g(ix.po), port: g(ix.port), raw: cols.map((_, k) => String(c[k] ?? '').trim()) };
+    });
+  return { cols, rows };
+}
+const contCode = c => ({ '20GP': '20DC', '40GP': '40DC' })[c.id] || c.id;
+const cellV = v => { const t = String(v ?? '').trim(); return /^-?\d+(\.\d+)?$/.test(t.replace(/,/g, '')) && !/^0\d/.test(t) ? +t.replace(/,/g, '') : t; };
+function palExport(list, items) {
+  const P = S.pal;
+  const generic = !(P.cols && P.cols.length);
+  const cols = generic ? ['PO/INV', 'PORT', 'STYLE NAME', 'ITEM', "Q'TY", "CTN Q'TY", 'CBM', 'PCS/CTN', 'L (cm)', 'W (cm)', 'H (cm)', 'PL', 'CONT'] : [...P.cols];
+  const H = cols.map(normH);
+  const iq = findCol(H, /^QTY$/, /^PCS$/), ic = findCol(H, /^CTNQ?TY$/, /^CTNS?$/, /^CARTONS?$/), iv = findCol(H, /^CBM$/), idst = findCol(H, /^DEST/), isty = findCol(H, /^STYLENAME$/, /^STYLE$/, /^ITEM$/);
+  let ip = findCol(H, /^PL$/, /^PALLETS?$/), ik = findCol(H, /^CONT/);
+  if (ip < 0) { cols.push('PL'); ip = cols.length - 1; }
+  if (ik < 0) { cols.push('CONT'); ik = cols.length - 1; }
+  const W = cols.length, aoa = [cols], merges = [];
+  const origQ = it => { const r = P.rows[it.i]; return !generic && r.raw && iq >= 0 && num(r.raw[iq]) ? num(r.raw[iq]) : it.pcs ? it.qty * it.pcs : 0; };
+  const ctnLeft = items.map(it => it.qty), pcsLeft = items.map(origQ);
+  const pal = [['CONT', 'PO/INV', 'PORT', 'PL#', L('내용', 'Contents'), 'ctn', L('높이 mm', 'Height mm'), 'kg', 'MIXED']];
+  const groups = [...new Set(list.map(c => c.g))];
+  for (const g of groups) {
+    const sum = { q: 0, c: 0, v: 0, p: 0 }, dests = new Set();
+    for (const c of list.filter(x => x.g === g)) {
+      const code = `${contCode(c.T.c)} - CONT ${String(c.no).padStart(2, '0')}`;
+      const m = new Map();
+      c.pallets.forEach((p, k) => {
+        for (const q of p.parts) m.set(q.i, (m.get(q.i) || 0) + q.n);
+        pal.push([code, g, c.port, k + 1, p.parts.map(q => `${items[q.i].name} ${q.n}`).join(' + '), p.parts.reduce((a, q) => a + q.n, 0), Math.round(p.h), Math.round(p.kg), p.mixed ? 'MIXED' : '']);
+      });
+      const r0 = aoa.length;
+      for (const [i, n] of [...m].sort((a, b) => a[0] - b[0])) {
+        const it = items[i], r = P.rows[i];
+        let row;
+        if (generic) row = [it.grp, it.port, it.style, it.name, '', '', '', it.pcs || '', it.l / 10, it.w / 10, it.h / 10, '', ''];
+        else { row = Array.from({ length: W }, (_, k) => cellV((r.raw || [])[k])); if (!r.raw) row[isty >= 0 ? isty : 0] = it.name; }
+        ctnLeft[i] -= n;
+        const pcs = ctnLeft[i] <= 0 ? pcsLeft[i] : it.pcs ? n * it.pcs : 0;
+        pcsLeft[i] -= pcs;
+        const v = Math.round(n * it.l * it.w * it.h / 1e6) / 1e3;
+        if (iq >= 0) row[iq] = pcs || ''; if (ic >= 0) row[ic] = n; if (iv >= 0) row[iv] = v;
+        row[ip] = ''; row[ik] = '';
+        if (idst >= 0 && row[idst] !== '') dests.add(row[idst]);
+        sum.q += pcs; sum.c += n; sum.v += v;
+        aoa.push(row);
+      }
+      aoa[r0][ip] = c.pallets.length; aoa[r0][ik] = code; sum.p += c.pallets.length;
+      if (aoa.length - 1 > r0) { merges.push({ s: { r: r0, c: ip }, e: { r: aoa.length - 1, c: ip } }, { s: { r: r0, c: ik }, e: { r: aoa.length - 1, c: ik } }); }
+    }
+    const t = Array(W).fill('');
+    t[0] = `${dests.size === 1 ? [...dests][0] : g || ''} TOTAL`.trim();
+    if (iq >= 0) t[iq] = sum.q; if (ic >= 0) t[ic] = sum.c; if (iv >= 0) t[iv] = Math.round(sum.v * 1000) / 1000; t[ip] = sum.p;
+    const first = Math.min(...[iq, ic, iv].filter(k => k > 0));
+    if (isFinite(first) && first > 1) merges.push({ s: { r: aoa.length, c: 0 }, e: { r: aoa.length, c: first - 1 } });
+    aoa.push(t);
+  }
+  return { aoa, merges, pal };
+}
+let XLSXp = null;
+const loadXLSX = () => XLSXp || (XLSXp = new Promise((res, rej) => { if (window.XLSX) return res(window.XLSX); const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = () => res(window.XLSX); s.onerror = () => { XLSXp = null; rej(new Error('xlsx')); }; document.head.appendChild(s); }));
+let dlP = null;
+const getDL = () => dlP || (dlP = (window.claude && claude.use ? claude.use('downloads') : Promise.resolve(null)).catch(() => null));
+async function saveXlsx(sheets, filename) {
+  const X = await loadXLSX();
+  const wb = X.utils.book_new();
+  for (const sh of sheets) {
+    const ws = X.utils.aoa_to_sheet(sh.aoa);
+    if (sh.merges) ws['!merges'] = sh.merges;
+    ws['!cols'] = sh.aoa[0].map((h, k) => ({ wch: Math.min(40, Math.max(6, ...sh.aoa.slice(0, 200).map(r => String(r[k] ?? '').length)) + 2) }));
+    X.utils.book_append_sheet(wb, ws, sh.name);
+  }
+  const blob = new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const d = await Promise.race([getDL(), new Promise(r => setTimeout(() => r(null), 4000))]);
+  if (d) { await d.save({ filename, data: blob }); return 'saved'; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return 'anchor';
+}
+let xlsxSheets = null;
+let copyText = () => '';
+function run() {
+  xlsxSheets = null;
+  try { ({ single: runSingle, mix: runMix, inner: runInner, pal: runPal })[S.tab](); }
+  catch (e) { $('#ovT').textContent = L('계산 오류', 'Calculation error'); $('#ovS').textContent = String(e.message || e); }
+  save();
+}
+let tm = 0; const later = () => { clearTimeout(tm); tm = setTimeout(run, 220); };
+
+// ---------- events ----------
+document.addEventListener('input', e => {
+  const el = e.target, k = el.dataset.k; if (!k) return;
+  const u = el.dataset.u;
+  let v = u === 'bool' ? el.checked : u === 'boolsel' ? el.value === '1' : u === 'str' ? el.value : parseFloat(el.value);
+  if (u === 'len') v = isFinite(v) ? Math.round(v * UF[S.unit] * 10) / 10 : 0;
+  if (u === 'num' && !isFinite(v)) v = 0;
+  setP(k, v);
+  if (k === 'single.pal.on') renderInputs();
+  later();
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'palPreset2' && e.target.value) { const [l, w, h] = e.target.value.split('x').map(Number); Object.assign(S.pal, { pl: l, pw: w, ph: h }); renderInputs(); later(); }
+  if (e.target.id === 'palH' && e.target.value) { S.pal.maxH = +e.target.value; renderInputs(); later(); }
+  if (e.target.id === 'palPreset' && e.target.value) { const [l, w] = e.target.value.split('x').map(Number); S.single.pal.l = l; S.single.pal.w = w; renderInputs(); later(); }
+});
+$('#unit').addEventListener('change', e => { S.unit = e.target.value; renderInputs(); save(); });
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.mode) { S.tab = t.dataset.mode === 'pallet' ? 'pal' : (S.lastC || 'single'); renderInputs(); run(); return; }
+  if (t.dataset.psel) { S.pal.sel = t.dataset.psel; S.pal.ci = 0; run(); return; }
+  if (t.dataset.pci) { S.pal.ci = +t.dataset.pci; run(); return; }
+  if (t.dataset.pdel) { S.pal.rows.splice(+t.dataset.pdel, 1); renderInputs(); run(); return; }
+  if (t.id === 'paddRow') { const p = S.pal.rows[S.pal.rows.length - 1]; S.pal.rows.push({ name: '', l: p ? p.l : 600, w: p ? p.w : 400, h: p ? p.h : 300, kg: p ? p.kg : 8, qty: 0, pcs: 0, grp: p ? p.grp || '' : '' }); renderInputs(); run(); return; }
+  if (t.id === 'pclear') { S.pal.rows = [{ name: '', l: 600, w: 400, h: 300, kg: 8, qty: 0, pcs: 0 }]; renderInputs(); run(); return; }
+  if (t.id === 'ppasteT') { $('#ppasteBox').hidden = !$('#ppasteBox').hidden; return; }
+  if (t.id === 'ppasteGo' || t.id === 'ppasteRep') {
+    const f = UF[S.unit];
+    const hp = parseHeaderPaste($('#ppasteTxt').value);
+    let add;
+    if (hp) { add = hp.rows; S.pal.cols = hp.cols; }
+    else add = $('#ppasteTxt').value.split(/\r?\n/).map(l => l.split(/\t|;/)).filter(c => c.length >= 4 && num(c[1]) > 0)
+      .map(c => ({ name: c[0].trim(), l: num(c[1]) * f, w: num(c[2]) * f, h: num(c[3]) * f, kg: num(c[4]), qty: Math.round(num(c[5])), pcs: Math.round(num(c[6])), grp: (c[7] || '').trim(), port: (c[8] || '').trim() }));
+    if (!add.length) { $('#ppasteTxt').value = ''; $('#ppasteTxt').placeholder = L('읽을 수 있는 행이 없습니다. 제목 줄(CTN Q\'TY, L, W, H)이 있는지, 또는 품명, 길이, 폭, 높이, kg, ctn 순서인지 확인해 주세요.', 'No readable rows. Include the header row (CTN Q\'TY, L, W, H) or use the order item, L, W, H, kg, ctn.'); return; }
+    if (t.id === 'ppasteRep' && !hp) delete S.pal.cols;
+    S.pal.rows = t.id === 'ppasteRep' ? add : S.pal.rows.concat(add); renderInputs(); run(); return;
+  }
+  if (t.dataset.lang) { S.lang = t.dataset.lang; renderInputs(); run(); return; }
+  if (t.dataset.tab) { S.tab = t.dataset.tab; S.lastC = S.tab; renderInputs(); run(); return; }
+  if (t.dataset.sel) { S.sel = t.dataset.sel; S.ci = 0; run(); return; }
+  if (t.dataset.ci) { S.ci = +t.dataset.ci; run(); return; }
+  if (t.dataset.msel) { S.msel = t.dataset.msel; S.mci = 0; run(); return; }
+  if (t.dataset.mci) { S.mci = +t.dataset.mci; run(); return; }
+  if (t.dataset.v) { View.view(t.dataset.v); return; }
+  if (t.dataset.del) { S.mix.rows.splice(+t.dataset.del, 1); renderInputs(); run(); return; }
+  if (t.id === 'addRow') { const p = S.mix.rows[S.mix.rows.length - 1]; S.mix.rows.push({ name: '', l: p ? p.l : 600, w: p ? p.w : 400, h: p ? p.h : 300, kg: p ? p.kg : 10, qty: 0, up: true }); renderInputs(); run(); return; }
+  if (t.id === 'clearRows') { S.mix.rows = [{ name: '', l: 600, w: 400, h: 300, kg: 10, qty: 0, up: true }]; renderInputs(); run(); return; }
+  if (t.id === 'pasteT') { $('#pasteBox').hidden = !$('#pasteBox').hidden; return; }
+  if (t.id === 'pasteGo' || t.id === 'pasteRep') {
+    const f = UF[S.unit], num = s => parseFloat(String(s || '').replace(/,/g, '')) || 0;
+    const add = $('#pasteTxt').value.split(/\r?\n/).map(l => l.split(/\t|;/)).filter(c => c.length >= 4 && num(c[1]) > 0)
+      .map(c => ({ name: c[0].trim(), l: num(c[1]) * f, w: num(c[2]) * f, h: num(c[3]) * f, kg: num(c[4]), qty: Math.round(num(c[5])), up: true }));
+    if (!add.length) { $('#pasteTxt').placeholder = L('읽을 수 있는 행이 없습니다. 품명, 길이, 폭, 높이, kg, 수량 순서인지 확인해 주세요.', 'No readable rows. Check the order: item, L, W, H, kg, qty.'); $('#pasteTxt').value = ''; return; }
+    S.mix.rows = t.id === 'pasteRep' ? add : S.mix.rows.concat(add); renderInputs(); run(); return;
+  }
+  if (t.id === 'toSingle') {
+    const n = S.inner, t2 = +n.t || 0;
+    const r = LP.packHomog({ L: n.cl - 2 * t2, W: n.cw - 2 * t2, H: n.ch - 2 * t2, maxKg: n.maxKg - n.tare }, { l: n.pl, w: n.pw, h: n.ph, kg: n.pkg }, { upright: n.up });
+    Object.assign(S.single, { l: n.cl, w: n.cw, h: n.ch, kg: Math.round((r.count * n.pkg + +n.tare) * 100) / 100, pcs: r.count });
+    S.tab = 'single'; renderInputs(); run(); window.scrollTo({ top: 0, behavior: 'smooth' }); return;
+  }
+  if (t.id === 'resetC') { S.conts = JSON.parse(JSON.stringify(DEF.conts)); S.margin = { l: 0, w: 0, h: 0 }; S.gap = { lw: 5, h: 10 }; renderInputs(); run(); return; }
+  if (t.id === 'xlsx' && xlsxSheets) {
+    const d = new Date(), fn = `LOADING PLAN ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.xlsx`;
+    $('#copied').textContent = L('엑셀 만드는 중…', 'Building the Excel file…');
+    saveXlsx(xlsxSheets(), fn).then(r => { $('#copied').textContent = r === 'saved' ? L('엑셀 파일을 저장했습니다.', 'Excel file saved.') : L('다운로드를 시작했습니다. 안 받아지면 "결과 복사"를 써 주세요.', 'Download started. If nothing arrives, use "Copy results".'); },
+      e => { $('#copied').textContent = e && e.code === 'declined' ? L('저장을 취소했습니다.', 'Save cancelled.') : L('엑셀을 만들지 못했습니다. "결과 복사"를 써 주세요.', 'Could not build the Excel file. Use "Copy results".') + (e && e.code ? ` (${e.code})` : ''); });
+    return;
+  }
+  if (t.id === 'copy') {
+    const txt = copyText();
+    navigator.clipboard.writeText(txt).then(() => { $('#copied').textContent = L('복사했습니다. 엑셀에 붙여넣으세요.', 'Copied. Paste it into Excel.'); }, () => { $('#copied').textContent = L('복사가 막혔습니다. 브라우저 권한을 확인해 주세요.', 'Copy was blocked. Check browser permissions.'); });
+  }
+});
+$('#seq').addEventListener('input', e => { const k = +e.target.value; View.count(k); $('#seqN').textContent = `${fmt(k)} / ${fmt(cur.boxes.length)}`; });
+
+renderInputs();
+run();
+getDL();
+}
+</script>
+</body>
+</html>
